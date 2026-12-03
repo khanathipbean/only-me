@@ -5,6 +5,7 @@ import { requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
 import {
   TestRunValidationError,
+  addCasesToRun,
   createRun,
   listPhasesForProject,
   listRunsForProjectPage,
@@ -30,7 +31,11 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Select } from "@/components/ui/Select";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
-import { linkRunToPlan, listTestPlansForProjectPage } from "@/lib/test-plans";
+import {
+  linkRunToPlan,
+  listTestPlansForProjectPage,
+  planCaseIdsForNewRun,
+} from "@/lib/test-plans";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { listHrefWithFilters } from "@/lib/hrefs";
 import {
@@ -145,6 +150,18 @@ export default async function TestRunsPage({
          under a Sprint 12 plan while its own label says Sprint 11. */
       if (testPlanId) {
         await linkRunToPlan(run.id, testPlanId, session!.user.id);
+
+        /* The plan's cases, if the form asked for them. Only on a round being
+           created: a round joining a plan later already has results, and
+           pouring the scope into it would move the denominator those results
+           are read against. `addCasesToRun` drops anything already in the
+           round and anything outside the project, so this cannot smuggle a
+           case in by way of a plan. */
+        const planCases = formData.get("planCases");
+        if (planCases === "all" || planCases === "outstanding") {
+          const ids = await planCaseIdsForNewRun(testPlanId, planCases);
+          await addCasesToRun(run.id, ids, session!.user.id);
+        }
       }
     } catch (err) {
       if (err instanceof TestRunValidationError) {
@@ -286,6 +303,25 @@ export default async function TestRunsPage({
                   <span className={mutedTextClass}>
                     Optional. A plan reads this round&apos;s results; choosing one also takes the
                     plan&apos;s phase, so the two cannot name different ones.
+                  </span>
+                </label>
+              )}
+              {planOptions.length > 0 && (
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Cases from this plan
+                  <Select
+                    name="planCases"
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "All cases in the plan" },
+                      { value: "outstanding", label: "Only cases not yet passed" },
+                      { value: "none", label: "None — I'll choose them" },
+                    ]}
+                    ariaLabel="Cases from this plan"
+                  />
+                  <span className={mutedTextClass}>
+                    Ignored when no plan is chosen. The round keeps whatever it starts with — cases
+                    added to the plan afterwards do not appear here on their own.
                   </span>
                 </label>
               )}

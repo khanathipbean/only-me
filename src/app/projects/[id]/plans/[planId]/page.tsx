@@ -169,7 +169,7 @@ export default async function TestPlanPage({
                 confirmMessage="Archive this plan? Its rounds and their results are untouched."
               >
                 <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                  Archive plan
+                  Archive
                 </SubmitButton>
               </ConfirmForm>
             )}
@@ -177,15 +177,24 @@ export default async function TestPlanPage({
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <Card aria-label="Plan information">
+      {/* The summary is the taller of the two — four figures, a bar and the
+          rule under it — and the grid stretches both to match. Laid out in
+          three columns the six facts filled two rows and left the rest of the
+          card empty, so they are rows now: label and value on one line, a
+          hairline between, spread down the whole card. The summary takes the
+          wider column, because its paragraph is the only prose here. */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
+        <Card aria-label="Plan information" className="flex flex-col">
           <h2 className="text-sm font-semibold text-foreground">Plan information</h2>
           {plan.description && <p className="mt-3 text-sm text-foreground">{plan.description}</p>}
-          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <dl className="mt-3 flex flex-1 flex-col divide-y divide-border">
             {facts.map((fact) => (
-              <div key={fact.label}>
-                <dt className="text-xs text-muted">{fact.label}</dt>
-                <dd className="truncate text-sm text-foreground">{fact.value}</dd>
+              <div
+                key={fact.label}
+                className="flex flex-1 items-center justify-between gap-4 py-2.5"
+              >
+                <dt className="shrink-0 text-xs text-muted">{fact.label}</dt>
+                <dd className="truncate text-right text-sm text-foreground">{fact.value}</dd>
               </div>
             ))}
           </dl>

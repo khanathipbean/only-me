@@ -50,6 +50,28 @@ export function TrashIcon(props: IconProps) {
   );
 }
 
+/** A box with its lid drawn as a separate band across the top, and one slot
+ *  in the body — the lid is what reads as "put away" rather than "delete". */
+export function ArchiveIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect width="20" height="5" x="2" y="3" rx="1" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+      <path d="M10 12h4" />
+    </IconBase>
+  );
+}
+
+/** An arrow curling back on itself: undo, which is what a restore is. */
+export function RestoreIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M3 12a9 9 0 1 0 2.6-6.4" />
+      <path d="M3 4v5h5" />
+    </IconBase>
+  );
+}
+
 export function LogoutIcon(props: IconProps) {
   return (
     <IconBase {...props}>

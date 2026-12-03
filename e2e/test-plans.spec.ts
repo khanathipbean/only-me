@@ -151,11 +151,74 @@ test("a plan can be archived from its own page", async ({ page }) => {
   await page.getByRole("link", { name }).click();
   await page.waitForURL(new RegExp(`/plans/[^/]+$`));
 
-  await page.getByRole("button", { name: "Archive plan" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
 
   /* Back to the list, because the plan page itself only serves live plans. */
   await page.waitForURL(/\/plans\?toast=/);
   await expect(page.getByText("Plan archived")).toBeVisible();
   await expect(page.locator("tbody tr").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("the row menu archives a plan, and the edit form no longer does", async ({ page }) => {
+  const projectId = await openProject(page);
+  const name = uniqueName("Menued");
+  await makePlan(page, projectId, name);
+
+  await page.goto(`/projects/${projectId}/plans`);
+  const row = page.locator("tbody tr").filter({ hasText: name });
+  await row.getByRole("button", { name: `Actions for ${name}` }).click();
+
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Open" })).toBeVisible();
+  /* Archiving is not editing. It sits here now, beside Edit, rather than in
+     the footer of the form that edits the plan. */
+  await menu.getByRole("menuitem", { name: "Archive" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await page.waitForURL(/toast=/);
+  await expect(page.getByText("Plan archived")).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("a new round starts with the plan's cases when the form asks", async ({ page }) => {
+  const projectId = await openProject(page);
+  const name = uniqueName("Seeded");
+  await makePlan(page, projectId, name);
+  const planUrl = page.url();
+
+  /* A scope to draw from. The picker opens with everything ticked. */
+  await page.getByRole("button", { name: "Add cases" }).click();
+  const picker = page.getByRole("dialog", { name: "Add cases to this plan" });
+  await picker.getByRole("button", { name: /^Add \d+ to plan/ }).click();
+  await page.waitForURL(/toast=/);
+  await page.keyboard.press("Escape");
+  await page.goto(planUrl);
+  /* The plan's own figure, not a row count: both tables paginate, and they
+     do not paginate alike. */
+  const scopeText = await page.getByText(/\d+ in scope/).innerText();
+  const inScope = Number(scopeText.match(/\d+/)![0]);
+  expect(inScope).toBeGreaterThan(0);
+
+  await page.goto(`/projects/${projectId}/runs`);
+  await page.getByRole("button", { name: "+ New Run" }).click();
+  const dialog = page.getByRole("dialog", { name: "New Test Run" });
+  const runName = uniqueName("Round");
+  await dialog.getByLabel("Run name").fill(runName);
+  /* The picker labels a plan "<name> · <phase>"; makePlan files every plan
+     under Sprint 12. */
+  /* By the field name: the Select carries an aria-label and sits inside a
+     <label> of the same words, so asking by label finds two things. */
+  await dialog.locator('select[name="testPlanId"]').selectOption({ label: `${name} · Sprint 12` });
+  /* "All cases in the plan" is the default; said out loud so the test fails
+     if the default ever changes silently. */
+  await expect(dialog.locator('select[name="planCases"]')).toHaveValue("all");
+  await dialog.getByRole("button", { name: "Create Run" }).click();
+  await page.waitForURL(/\/runs/);
+
+  await page.getByRole("link", { name: runName }).click();
+  await page.waitForURL(/\/runs\/[^/]+/);
+  /* The round opens holding exactly the plan's scope — one step, not two. */
+  await expect(page.getByText(`(${inScope} total)`)).toBeVisible();
 });

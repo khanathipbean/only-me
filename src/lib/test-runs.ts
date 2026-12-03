@@ -442,6 +442,16 @@ export async function createRun(projectId: string, input: TestRunInput, actorId:
     where: { projectId_name: { projectId, name } },
   });
   if (clash) {
+    /* An archived round keeps its name — the unique key does not ask about
+     * `deletedAt`, and a round is a record of what happened, so it is not
+     * quietly revived the way an empty Module is. Say which it is: the list
+     * shows Active rounds by default, so otherwise this names a round that
+     * is nowhere on the page the reader is looking at. */
+    if (clash.deletedAt) {
+      throw new TestRunValidationError(
+        `"${name}" is an archived round in this project. Set Show to Archived to restore it, or pick another name.`,
+      );
+    }
     throw new TestRunValidationError(`"${name}" already exists in this project`);
   }
 

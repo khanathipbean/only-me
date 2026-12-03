@@ -60,11 +60,19 @@ async function validate(projectId: string, input: TestPlanInput, excludeId?: str
   }
   /* A plan a reader cannot tell apart from another is a plan they will link
    * the wrong round to. The same rule a round already follows. */
+  /* Archived plans included, because the unique key in the database does not
+   * exclude them: asking only about live plans let this pass and left Prisma
+   * to refuse the write with a raw P2002 nobody could read. */
   const clash = await prisma.testPlan.findFirst({
-    where: { projectId, name, deletedAt: null, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
-    select: { id: true },
+    where: { projectId, name, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+    select: { id: true, deletedAt: true },
   });
   if (clash) {
+    if (clash.deletedAt) {
+      throw new TestPlanValidationError(
+        `A plan named "${name}" is archived in this project. Restore it, or pick another name.`,
+      );
+    }
     throw new TestPlanValidationError(`A plan named "${name}" already exists in this project`);
   }
   /* Dates are both optional and often filled in later, so only the pair
@@ -166,6 +174,26 @@ export async function assertCompletable(id: string) {
 export async function listOutstandingCases(id: string) {
   const [scope, results] = await Promise.all([readScope(id), planResults(id)]);
   return scope.filter((row) => results.get(row.testCaseId) !== "PASSED");
+}
+
+/** Which of a plan's cases a new round should start with.
+ *
+ * "all" is the whole scope. "outstanding" is the scope minus whatever has
+ * already passed under this plan — the retest round, which is the other
+ * shape a round takes and the only one that was two steps before this.
+ *
+ * On a plan nothing has reported yet the two answer the same, because
+ * nothing has passed. That is the truth about such a plan, not a special
+ * case to code around.
+ */
+export async function planCaseIdsForNewRun(
+  testPlanId: string,
+  mode: "all" | "outstanding",
+): Promise<string[]> {
+  if (mode === "outstanding") {
+    return (await listOutstandingCases(testPlanId)).map((row) => row.testCaseId);
+  }
+  return (await readScope(testPlanId)).map((row) => row.testCaseId);
 }
 
 async function readScope(id: string) {

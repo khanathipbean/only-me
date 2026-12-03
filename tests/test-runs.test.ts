@@ -15,6 +15,7 @@ import {
   removeCaseFromRun,
   removeCasesFromRun,
   setRunCaseResult,
+  setRunDeletedAt,
   setRunCaseResults,
   setRunStatus,
   updateRunCaseNote,
@@ -693,5 +694,38 @@ describe("test runs", () => {
       skipped: 3,
     });
     expect(await prisma.testRunCase.count({ where: { testRunId: run.id } })).toBe(3);
+  });
+});
+
+/**
+ * A name an archived round still holds.
+ *
+ * The unique key covers archived rounds, and the list shows Active ones by
+ * default — so the plain "already exists" named a round that was nowhere on
+ * the page the reader was looking at. A round is a record of what happened,
+ * so it is not quietly revived the way an empty Module is; it is explained.
+ */
+describe("a name an archived round still holds", () => {
+  it("says the clash is with an archived round, and where to find it", async () => {
+    const { owner, project } = await seed();
+    const run = await createRun(project.id, { name: "แดชบอร์ด" }, owner.id);
+    await setRunDeletedAt(run.id, new Date(), owner.id);
+
+    await expect(
+      createRun(project.id, { name: "แดชบอร์ด" }, owner.id),
+    ).rejects.toThrow(/archived round/);
+    /* Not revived behind the reader's back: the round they archived is still
+       archived, with whatever it recorded. */
+    const after = await prisma.testRun.findUniqueOrThrow({ where: { id: run.id } });
+    expect(after.deletedAt).not.toBeNull();
+  });
+
+  it("still says the plain thing when the clash is with a live round", async () => {
+    const { owner, project } = await seed();
+    await createRun(project.id, { name: "Sprint 1" }, owner.id);
+
+    await expect(createRun(project.id, { name: "Sprint 1" }, owner.id)).rejects.toThrow(
+      /already exists in this project/,
+    );
   });
 });

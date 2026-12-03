@@ -75,6 +75,12 @@ export const checkboxClass =
 
 export const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-foreground";
 
+/* One row of the "⋮" menu. Exported because a page that hands `RowActions` an
+   item of its own — a server action needs a form, which that component cannot
+   build for it — has to make it look like the items beside it. */
+export const rowMenuItemClass =
+  "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-foreground hover:bg-black/[.05] dark:hover:bg-white/[.08] [&>svg]:size-4 [&>svg]:text-muted";
+
 export const formRowClass = "flex flex-wrap items-end gap-3";
 
 export const tableWrapClass = "overflow-x-auto rounded-lg border border-border";

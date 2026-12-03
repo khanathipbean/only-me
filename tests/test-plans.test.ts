@@ -24,6 +24,7 @@ import {
   listPlanCasesWithResults,
   listRunsForPlan,
   listTestPlansForProjectPage,
+  planCaseIdsForNewRun,
   removeCasesFromPlan,
   summariseTestPlan,
   updateTestPlan,
@@ -510,5 +511,87 @@ describe("test plans — the Completed guard", () => {
       );
       expect(saved.status).toBe(status);
     }
+  });
+});
+
+/**
+ * What a new round starts with, when it is created under a plan.
+ *
+ * A round is either the whole phase or a retest of what the phase has not
+ * got through yet. Both are one step from the create form; neither is the
+ * scope as it stands later, because a round is a snapshot.
+ */
+describe("planCaseIdsForNewRun", () => {
+  it("offers the whole scope, and the scope minus what has passed", async () => {
+    const { owner, project, cases } = await setup(4);
+    const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+    await addCasesToPlan(plan.id, cases.map((c) => c.id), owner.id);
+
+    /* Nothing has reported, so nothing has passed: the two answers agree,
+       which is the truth about a plan with no rounds under it. */
+    expect((await planCaseIdsForNewRun(plan.id, "all")).sort()).toEqual(
+      cases.map((c) => c.id).sort(),
+    );
+    expect((await planCaseIdsForNewRun(plan.id, "outstanding")).sort()).toEqual(
+      cases.map((c) => c.id).sort(),
+    );
+
+    await runWithResults(project.id, plan.id, "Round 1", owner.id, [
+      [cases[0], "PASSED"],
+      [cases[1], "PASSED"],
+      [cases[2], "FAILED"],
+      [cases[3], null],
+    ]);
+
+    expect((await planCaseIdsForNewRun(plan.id, "all")).length).toBe(4);
+    /* The failure and the one nobody reached — the retest round. A pass is
+       the only answer that takes a case out of it. */
+    expect((await planCaseIdsForNewRun(plan.id, "outstanding")).sort()).toEqual(
+      [cases[2].id, cases[3].id].sort(),
+    );
+  });
+
+  it("does not carry cases added to the plan after a round was made", async () => {
+    const { owner, project, cases } = await setup(3);
+    const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+    await addCasesToPlan(plan.id, [cases[0].id], owner.id);
+
+    const first = await planCaseIdsForNewRun(plan.id, "all");
+    expect(first).toEqual([cases[0].id]);
+
+    await addCasesToPlan(plan.id, [cases[1].id, cases[2].id], owner.id);
+
+    /* The next round asked for would start with three. The one already made
+       from `first` keeps its one: nothing reaches back into it. */
+    expect((await planCaseIdsForNewRun(plan.id, "all")).length).toBe(3);
+    expect(first).toEqual([cases[0].id]);
+  });
+});
+
+/**
+ * A name an archived plan still holds.
+ *
+ * The unique key in the database covers archived plans too, so a check that
+ * asked only about live ones passed the write straight to Prisma, which
+ * refused it with a P2002 the page could only render as a crash.
+ */
+describe("a name an archived plan still holds", () => {
+  it("is refused in words, not by the database", async () => {
+    const { owner, project } = await setup(1);
+    const plan = await createTestPlan(
+      project.id,
+      planInput({ name: "Reused", ownerId: owner.id }),
+      owner.id,
+    );
+    await archiveTestPlan(plan.id, owner.id);
+
+    await expect(
+      createTestPlan(project.id, planInput({ name: "Reused", ownerId: owner.id }), owner.id),
+    ).rejects.toThrow(TestPlanValidationError);
+    /* And it says which kind of clash it is, because an archived plan is not
+       on the list the reader is looking at. */
+    await expect(
+      createTestPlan(project.id, planInput({ name: "Reused", ownerId: owner.id }), owner.id),
+    ).rejects.toThrow(/archived/);
   });
 });

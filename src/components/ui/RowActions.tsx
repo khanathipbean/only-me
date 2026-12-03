@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { IconButton } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Modal";
 import { ArrowUpRightIcon, EditIcon, MoreVerticalIcon } from "@/components/icons";
+import { rowMenuItemClass } from "@/lib/ui";
 
 /**
  * The "⋮" button at the end of a table row: a small menu offering Edit, which
@@ -35,6 +36,7 @@ export function RowActions({
   width,
   openHref,
   openOnMount = false,
+  extraItems,
   children,
 }: {
   /** Names the row in the trigger's accessible name, e.g. the row's title. */
@@ -49,6 +51,10 @@ export function RowActions({
   openHref?: string;
   /** Reopens the dialog after a failed save redirected back to this list. */
   openOnMount?: boolean;
+  /** Items of the page's own, below Edit and Open — anything that needs a
+   * form, which this component cannot build on the page's behalf. Style them
+   * with `rowMenuItemClass` so they match the two above. */
+  extraItems?: ReactNode;
   /** The edit form. */
   children: ReactNode;
 }) {
@@ -59,9 +65,10 @@ export function RowActions({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
-  /** Two menu items plus the list's padding — enough to know whether the menu
-   * fits below the trigger without rendering it first. */
-  const MENU_HEIGHT = 84;
+  /** The menu's height, from what is in it: Edit, Open, and whatever the page
+   * added. Enough to know whether it fits below the trigger without rendering
+   * it first. */
+  const MENU_HEIGHT = 8 + 38 * (extraItems ? 3 : 2);
 
   /** Measured on click rather than in an effect: the position is a direct
    * consequence of the user's action, and computing it here keeps opening to
@@ -115,8 +122,7 @@ export function RowActions({
     };
   }, [menuOpen]);
 
-  const itemClass =
-    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-foreground hover:bg-black/[.05] dark:hover:bg-white/[.08] [&>svg]:size-4 [&>svg]:text-muted";
+  const itemClass = rowMenuItemClass;
 
   if (!openHref) {
     // Wrapped, not a fragment: returned bare, the `<dialog>` would become a
@@ -185,6 +191,7 @@ export function RowActions({
               <ArrowUpRightIcon />
               Open
             </Link>
+            {extraItems}
           </div>,
           document.body,
         )}

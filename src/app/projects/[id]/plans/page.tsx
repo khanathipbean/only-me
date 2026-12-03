@@ -29,6 +29,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { RequiredMark } from "@/components/forms/RequiredMark";
 import { RowActions } from "@/components/ui/RowActions";
+import { ArchiveIcon, RestoreIcon } from "@/components/icons";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Select } from "@/components/ui/Select";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
@@ -41,6 +42,7 @@ import { planStatusLabel, planStatusTone } from "@/lib/test-plan-ui";
 import type { TestPlanStatus } from "@/generated/prisma/client";
 import {
   inputClass,
+  rowMenuItemClass,
   labelClass,
   mutedTextClass,
   pageClass,
@@ -565,6 +567,34 @@ export default async function TestPlansPage({
                           title="Edit Test Plan"
                           openHref={`${listPath}/${plan.id}`}
                           openOnMount={!!error && editId === plan.id}
+                          /* Archiving is not editing, so it does not belong
+                             in the edit form's footer where it used to sit.
+                             It is handed over as a menu item because the
+                             action needs a form, and RowActions is a client
+                             component that cannot build one for this page. */
+                          extraItems={
+                            plan.deletedAt ? (
+                              <ConfirmForm
+                                action={actions.restore}
+                                confirmMessage="Restore this plan?"
+                              >
+                                <button type="submit" role="menuitem" className={rowMenuItemClass}>
+                                  <RestoreIcon />
+                                  Restore
+                                </button>
+                              </ConfirmForm>
+                            ) : (
+                              <ConfirmForm
+                                action={actions.archive}
+                                confirmMessage="Archive this plan? Its rounds and their results are untouched."
+                              >
+                                <button type="submit" role="menuitem" className={rowMenuItemClass}>
+                                  <ArchiveIcon />
+                                  Archive
+                                </button>
+                              </ConfirmForm>
+                            )
+                          }
                         >
                           {error && editId === plan.id && (
                             <p
@@ -581,32 +611,11 @@ export default async function TestPlansPage({
                           >
                             {fields(plan)}
                           </form>
-                          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                            {plan.deletedAt ? (
-                              <ConfirmForm
-                                action={actions.restore}
-                                confirmMessage="Restore this plan?"
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                  Restore
-                                </SubmitButton>
-                              </ConfirmForm>
-                            ) : (
-                              <ConfirmForm
-                                action={actions.archive}
-                                confirmMessage="Archive this plan? Its rounds and their results are untouched."
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                  Archive
-                                </SubmitButton>
-                              </ConfirmForm>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <DialogCloseButton />
-                              <FormSubmitButton formId={`edit-plan-${plan.id}`}>
-                                Save
-                              </FormSubmitButton>
-                            </div>
+                          <div className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                            <DialogCloseButton />
+                            <FormSubmitButton formId={`edit-plan-${plan.id}`}>
+                              Save
+                            </FormSubmitButton>
                           </div>
                         </RowActions>
                       )}
