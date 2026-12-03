@@ -75,6 +75,13 @@ async function purgeTestCases(tx: Tx, testCaseIds: string[]): Promise<Purged> {
     where: { testCaseId: { in: testCaseIds } },
   });
   await tx.testRunCase.deleteMany({ where: { testCaseId: { in: testCaseIds } } });
+  /* The case's place in any plan's scope. The foreign key there restricts
+   * rather than cascades, on purpose — a case named by a plan is a case
+   * somebody still means to test, so it cannot be deleted out from under one
+   * by accident. This is not an accident: the case itself is going, and a
+   * scope cannot name a case that no longer exists. The plan survives,
+   * holding one fewer case. */
+  await tx.testPlanCase.deleteMany({ where: { testCaseId: { in: testCaseIds } } });
   await tx.testCase.deleteMany({ where: { id: { in: testCaseIds } } });
 
   return {
