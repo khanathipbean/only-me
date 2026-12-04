@@ -335,14 +335,125 @@ describe("test plans — reading the rounds", () => {
     await addCasesToPlan(plan.id, [cases[0].id], owner.id);
     await runWithResults(project.id, plan.id, "Round 1", owner.id, [[cases[0], "FAILED"]]);
 
-    const rows = await listPlanCasesWithResults(plan.id);
+    const page = await listPlanCasesWithResults(plan.id);
 
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
       id: cases[0].id,
       moduleName: "Policy",
       requirementName: "REQ-1 สิทธิ์การเข้าถึง",
       result: "FAILED",
+    });
+  });
+
+  /**
+   * The scope table pages and filters like every other list on the site.
+   * Worth its own tests because one of its three filters is unlike the
+   * others: Module and name are columns and narrow the query, while the
+   * latest result is resolved across the rounds under the plan and so is
+   * applied after they are read — which means the paging has to run after
+   * it too, or a filtered page would be sliced from the unfiltered set.
+   */
+  describe("the scope, paged and filtered", () => {
+    it("pages the scope and clamps a page past the end", async () => {
+      const { owner, project, cases } = await setup(12);
+      const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+      await addCasesToPlan(plan.id, cases.map((row) => row.id), owner.id);
+
+      const first = await listPlanCasesWithResults(plan.id, { pageSize: 5 });
+      expect(first.total).toBe(12);
+      expect(first.totalPages).toBe(3);
+      expect(first.items).toHaveLength(5);
+
+      const last = await listPlanCasesWithResults(plan.id, { pageSize: 5, page: 3 });
+      expect(last.items).toHaveLength(2);
+
+      /* `?page=99` on a list that has three: the page is clamped rather than
+         served empty, so nobody is shown a blank table that claims to exist. */
+      const past = await listPlanCasesWithResults(plan.id, { pageSize: 5, page: 99 });
+      expect(past.page).toBe(3);
+      expect(past.items).toHaveLength(2);
+    });
+
+    it("narrows by case name", async () => {
+      const { owner, project, cases } = await setup(12);
+      const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+      await addCasesToPlan(plan.id, cases.map((row) => row.id), owner.id);
+
+      /* TC-1 and the three that start with it. The point is the count, not
+         the names: a filter that reached only the current page would say 1. */
+      const page = await listPlanCasesWithResults(plan.id, { search: "TC-1", pageSize: 2 });
+      expect(page.total).toBe(4);
+      expect(page.items).toHaveLength(2);
+    });
+
+    it("narrows by Module, which the other Module's cases do not answer", async () => {
+      const { owner, project, cases, testModule } = await setup(2);
+      const other = await createModule(project.id, "Billing", owner.id);
+      const requirement = await createRequirement(
+        project.id,
+        { name: "REQ-2 ใบแจ้งหนี้", moduleId: other.id, priority: "MEDIUM" },
+        owner.id,
+      );
+      const scenario = await createScenario(
+        project.id,
+        {
+          name: "ออกใบแจ้งหนี้",
+          requirementId: requirement.id,
+          expectedResult: "ผ่าน",
+          priority: "MEDIUM",
+          tags: [],
+        },
+        owner.id,
+      );
+      const group = await createTestGroup(scenario.id, { name: "Billing" }, owner.id);
+      const billingCase = await createTestCase(
+        group.id,
+        {
+          name: "TC-BILL",
+          expectedResult: "ok",
+          priority: "MEDIUM",
+          status: "READY",
+          steps: [{ step: "s", expectedResult: "r" }],
+        },
+        owner.id,
+      );
+
+      const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+      await addCasesToPlan(plan.id, [...cases.map((row) => row.id), billingCase.id], owner.id);
+
+      const policy = await listPlanCasesWithResults(plan.id, { moduleId: testModule.id });
+      expect(policy.total).toBe(2);
+      expect(policy.items.every((row) => row.moduleName === "Policy")).toBe(true);
+
+      const billing = await listPlanCasesWithResults(plan.id, { moduleId: other.id });
+      expect(billing.total).toBe(1);
+      expect(billing.items[0]).toMatchObject({ name: "TC-BILL", moduleName: "Billing" });
+    });
+
+    it("narrows by the latest result the rounds reported", async () => {
+      const { owner, project, cases } = await setup(4);
+      const plan = await createTestPlan(project.id, planInput({ ownerId: owner.id }), owner.id);
+      await addCasesToPlan(plan.id, cases.map((row) => row.id), owner.id);
+      await runWithResults(project.id, plan.id, "Round 1", owner.id, [
+        [cases[0], "FAILED"],
+        [cases[1], "PASSED"],
+      ]);
+
+      const failed = await listPlanCasesWithResults(plan.id, { result: "FAILED" });
+      expect(failed.total).toBe(1);
+      expect(failed.items[0]).toMatchObject({ id: cases[0].id, result: "FAILED" });
+
+      /* The two nobody reported on. NOT_RUN is a real answer here, not the
+         absence of one — it is what the table shows in that column. */
+      const notRun = await listPlanCasesWithResults(plan.id, { result: "NOT_RUN" });
+      expect(notRun.total).toBe(2);
+
+      /* And the count is the filtered one, so page 2 of a filter cannot be
+         sliced out of the unfiltered set. */
+      const paged = await listPlanCasesWithResults(plan.id, { result: "NOT_RUN", pageSize: 1 });
+      expect(paged.totalPages).toBe(2);
+      expect(paged.items).toHaveLength(1);
     });
   });
 

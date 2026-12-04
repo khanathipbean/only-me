@@ -138,15 +138,15 @@ test("archiving takes a link out of the list and the archived view finds it", as
   await page.goto(`/projects/${projectId}/resources/links?search=${mark}`);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(1);
 
-  /* One button, not a menu: `RowActions` only grows a menu when the row has
-     a page of its own, and a link has none — so the trigger edits directly. */
-  await page.getByRole("button", { name: `Edit ${title}` }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  /* A menu now, even though a link has no page of its own to Open: the row's
+     Archive moved out of the edit dialog's footer and into it, and a menu is
+     worth its click as soon as there is more than one thing in it. */
+  await page.getByRole("button", { name: `Actions for ${title}` }).click();
 
   /* Archiving asks first — `ConfirmForm`'s own styled dialog, not the
      browser's `window.confirm`, so there is a Confirm button to press rather
      than a native prompt to accept. */
-  await page.getByRole("button", { name: "Archive" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
 
   /* Read it off the page the action redirected to, rather than navigating

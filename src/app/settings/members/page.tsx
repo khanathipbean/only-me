@@ -1,15 +1,11 @@
 import { redirect } from "next/navigation";
+import { RowActions } from "@/components/ui/RowActions";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { requireAdminAnywhereOrNotFound } from "@/lib/rbac";
 import { listAllProjectsForPicker } from "@/lib/projects";
-import {
-  DuplicateEmailError,
-  ValidationError,
-  createUserWithAccess,
-  deleteUser,
-  listMembersGroupedByUser,
-  updateUserProjectAccess,
-} from "@/lib/members";
+import { DuplicateEmailError, ValidationError, createUserWithAccess, deleteUser, listMembersGroupedByUser, updateUserProjectAccess } from "@/lib/members";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { RoleGuideTooltip } from "@/components/RoleGuideTooltip";
 import { membersBreadcrumb } from "@/lib/breadcrumb";
@@ -18,7 +14,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Modal } from "@/components/ui/Modal";
 import { ResultCount } from "@/components/ui/ResultCount";
 import { ViewTabs } from "@/components/ui/ViewTabs";
-import { ConfirmForm } from "@/components/ConfirmForm";
 
 import { SubmitButton } from "@/components/SubmitButton";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
@@ -26,27 +21,11 @@ import { Select } from "@/components/ui/Select";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { RequiredMark } from "@/components/forms/RequiredMark";
 import { Badge, type Tone } from "@/components/ui/Badge";
-import { Button, IconButton } from "@/components/ui/Button";
-import { ClockIcon, EditIcon, TrashIcon, UnlockIcon, UsersIcon } from "@/components/icons";
-import {
-  MIN_PASSWORD_LENGTH,
-  ProfileValidationError,
-  setPasswordForUser,
-  unlockUserAccount,
-} from "@/lib/users";
+import { Button } from "@/components/ui/Button";
+import { ClockIcon, UnlockIcon, UsersIcon } from "@/components/icons";
+import { MIN_PASSWORD_LENGTH, ProfileValidationError, setPasswordForUser, unlockUserAccount } from "@/lib/users";
 import { ASSIGNABLE_PROJECT_ROLE_OPTIONS, PROJECT_ROLE_OPTIONS } from "@/lib/enums";
-import {
-  checkboxClass,
-  inputClass,
-  labelClass,
-  mutedTextClass,
-  pageClass,
-  tableClass,
-  tableWrapClass,
-  tdClass,
-  thClass,
-  trHoverClass,
-} from "@/lib/ui";
+import { checkboxClass, inputClass, labelClass, mutedTextClass, pageClass, tableClass, rowMenuItemClass, tableWrapClass, tdClass, thClass, trHoverClass } from "@/lib/ui";
 import type { ProjectRole } from "@/generated/prisma/client";
 import { describeAccountEvent } from "@/lib/account-activity";
 import { invalidateRouteCache } from "@/lib/revalidate";
@@ -386,7 +365,7 @@ export default async function MembersPage({
           </p>
 
           {activity!.entries.length === 0 ? (
-            <p className={mutedTextClass}>Nothing has happened to an account yet.</p>
+            <EmptyState>Nothing has happened to an account yet.</EmptyState>
           ) : (
             <div className={tableWrapClass}>
               <table className={tableClass}>
@@ -435,7 +414,7 @@ export default async function MembersPage({
       ) : (
         <>
       {members.length === 0 ? (
-        <p className={mutedTextClass}>No users yet.</p>
+        <EmptyState>No users yet.</EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -489,28 +468,36 @@ export default async function MembersPage({
                   </td>
                   <td className={tdClass}>
                     <span className="inline-flex items-center gap-1">
-                    {/* Beside the Edit button rather than inside it: the whole
-                        point is getting somebody back in quickly, and three
-                        clicks for a one-line fix is two too many. No
-                        confirmation either — letting a colleague in early is
-                        undone by the next five wrong passwords. */}
-                    {lock?.locked && (
-                      <form action={unlockAction(member.userId)}>
-                        <IconButton
-                          type="submit"
-                          aria-label={`Unlock ${member.name}`}
-                          title={`Unlock ${member.name} — ${lock.minutesLeft} minutes left otherwise`}
-                        >
-                          <UnlockIcon />
-                        </IconButton>
-                      </form>
-                    )}
-                    <Modal
-                      triggerLabel="Edit access"
-                      triggerVariant="ghost"
-                      triggerIcon={<EditIcon />}
+                    <RowActions
+                      key={`${member.userId}-${erroredUserId === member.userId}`}
+                      label={member.name}
                       title={`Edit access — ${member.name}`}
                       openOnMount={!!error && erroredUserId === member.userId}
+                      extraItems={
+                        <RowMenuActions
+                          deleteAction={deleteMemberAction(member.userId)}
+                          deleteConfirm={`Delete ${member.name}? This removes the account and every Project membership it has. This cannot be undone.`}
+                          leading={
+                            /* First, above Delete: the whole point is getting
+                               somebody back in quickly. No confirmation
+                               either — letting a colleague in early is undone
+                               by the next five wrong passwords. */
+                            lock?.locked ? (
+                              <form action={unlockAction(member.userId)}>
+                                <button
+                                  type="submit"
+                                  role="menuitem"
+                                  className={rowMenuItemClass}
+                                  title={`${lock.minutesLeft} minutes left otherwise`}
+                                >
+                                  <UnlockIcon />
+                                  Unlock
+                                </button>
+                              </form>
+                            ) : null
+                          }
+                        />
+                      }
                     >
                       {error && erroredUserId === member.userId && (
                         <p role="alert" className="mb-4 rounded-md bg-red-100 px-3 py-2 text-sm text-red-700 dark:bg-red-900/40 dark:text-red-300">
@@ -560,31 +547,7 @@ export default async function MembersPage({
                           Save
                         </Button>
                       </div>
-                    </Modal>
-                    {/* Deleting sits in the row, not in the dialog it used to
-                        hide at the bottom of. That dialog is for editing one
-                        account, and a button that destroys it was both the
-                        wrong thing to meet while changing a role and three
-                        clicks away from the list where somebody decides an
-                        account should go.
-
-                        Safe in a row because it was never the dialog keeping
-                        it safe: `ConfirmForm` opens one of its own and names
-                        the account in the question. */}
-                    <ConfirmForm
-                      action={deleteMemberAction(member.userId)}
-                      confirmMessage={`Delete ${member.name}? This removes the account and every Project membership it has. This cannot be undone.`}
-                      variant="danger"
-                    >
-                      <IconButton
-                        type="submit"
-                        variant="danger"
-                        aria-label={`Delete ${member.name}`}
-                        title="Delete user"
-                      >
-                        <TrashIcon />
-                      </IconButton>
-                    </ConfirmForm>
+                    </RowActions>
                     </span>
                   </td>
                 </tr>

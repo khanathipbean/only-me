@@ -1,4 +1,5 @@
 import { RequiredMark } from "@/components/forms/RequiredMark";
+import { DateField } from "@/components/ui/DateField";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
 import { PROJECT_STATUS_OPTIONS } from "@/lib/enums";
 import { Select } from "@/components/ui/Select";
@@ -54,11 +55,11 @@ export function ProjectForm({
         </label>
         <label className={labelClass}>
           Start Date
-          <input name="startDate" type="date" defaultValue={defaults?.startDate} className={inputClass} />
+          <DateField name="startDate" defaultValue={defaults?.startDate} />
         </label>
         <label className={labelClass}>
           End Date
-          <input name="endDate" type="date" defaultValue={defaults?.endDate} className={inputClass} />
+          <DateField name="endDate" defaultValue={defaults?.endDate} />
         </label>
         <label className={labelClass}>
           <span>

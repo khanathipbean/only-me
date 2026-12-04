@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { IconButton } from "@/components/ui/Button";
@@ -233,9 +234,10 @@ export function NotificationBell() {
                   </button>
                 </li>
               ) : loaded.items.length === 0 ? (
-                <li className="flex flex-col items-center gap-2 px-3 py-10 text-center text-sm text-muted">
-                  <BellIcon className="size-6 opacity-50" />
-                  {tab === "unread" ? "No unread notifications." : "No notifications yet."}
+                <li>
+                  <EmptyState compact icon={<BellIcon />}>
+                    {tab === "unread" ? "No unread notifications." : "No notifications yet."}
+                  </EmptyState>
                 </li>
               ) : (
                 loaded.items.map((item) => {

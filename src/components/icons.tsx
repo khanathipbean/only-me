@@ -38,6 +38,18 @@ export function UnlockIcon(props: IconProps) {
   );
 }
 
+/** The same body as `UnlockIcon` with the shackle closed — the pair reads as
+ *  one state and its opposite, which is what closing and reopening a round
+ *  are. */
+export function LockIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </IconBase>
+  );
+}
+
 export function TrashIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -58,6 +70,29 @@ export function ArchiveIcon(props: IconProps) {
       <rect width="20" height="5" x="2" y="3" rx="1" />
       <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
       <path d="M10 12h4" />
+    </IconBase>
+  );
+}
+
+/** Two offset sheets — the second one is the copy. Drawn as a full rounded
+ *  rect in front and only the two visible edges of the one behind, so the
+ *  glyph stays legible at 16px where a second full outline turns to noise. */
+export function CopyIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect width="13" height="13" x="8" y="8" rx="2" />
+      <path d="M4 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" />
+    </IconBase>
+  );
+}
+
+/** An arrow leaving a box: the thing goes somewhere else. */
+export function MoveIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+      <path d="M14 8l4 4-4 4" />
+      <path d="M18 12H8" />
     </IconBase>
   );
 }

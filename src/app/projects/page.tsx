@@ -1,16 +1,10 @@
 import Link from "next/link";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { toDateInputValue } from "@/lib/dates";
-import {
-  DuplicateCodeError,
-  ValidationError,
-  archiveProject,
-  createProject,
-  listProjectsForUserPage,
-  restoreProject,
-  updateProject,
-} from "@/lib/projects";
+import { DuplicateCodeError, ValidationError, archiveProject, createProject, listProjectsForUserPage, restoreProject, updateProject } from "@/lib/projects";
 import { withToast } from "@/lib/toast";
 import { isAdminAnywhere } from "@/lib/rbac";
 import { rolesFor, requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -21,8 +15,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
-import { ConfirmForm } from "@/components/ConfirmForm";
-import { SubmitButton } from "@/components/SubmitButton";
+
 import { RowActions } from "@/components/ui/RowActions";
 import { ExpandableRow } from "@/components/ui/ExpandableRow";
 import { DetailField, DetailFields } from "@/components/ui/DetailFields";
@@ -32,18 +25,7 @@ import { Badge, projectStatusTone } from "@/components/ui/Badge";
 import { isProjectOverdue } from "@/lib/deadlines";
 import { ClockIcon } from "@/components/icons";
 import { formatTimestamp } from "@/lib/dates";
-import {
-  inputClass,
-  labelClass,
-  mutedTextClass,
-  pageClass,
-  tableClass,
-  tableWrapClass,
-  tdCenterClass,
-  tdClass,
-  thCenterClass,
-  thClass,
-} from "@/lib/ui";
+import { inputClass, labelClass, pageClass, tableClass, tableWrapClass, tdCenterClass, tdClass, thCenterClass, thClass } from "@/lib/ui";
 import type { ProjectStatus } from "@/generated/prisma/client";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { errorHref, listHrefWithFilters } from "@/lib/hrefs";
@@ -288,13 +270,13 @@ export default async function ProjectsPage({
       </div>
 
       {projects.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived projects."
             : hasFilters
               ? "No projects match your search/filters."
               : "No projects yet. Create one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -352,6 +334,19 @@ export default async function ProjectsPage({
                           openOnMount={
                             (!!error && erroredProjectId === project.id) ||
                             (openEdit === "1" && erroredProjectId === project.id)
+                          }
+                          /* Archiving is not editing, and it was not in the
+                             edit dialog — it sat at the foot of the row's
+                             detail panel, where it was the one action on the
+                             page you had to expand a row to reach. */
+                          extraItems={
+                            <RowMenuActions
+                              archiveAction={actions.archive}
+                              archiveConfirm="Archive this project? Its Modules, Requirements, Scenarios, Test Groups, and Test Cases are kept and can be restored later."
+                              restoreAction={actions.restore}
+                              restoreConfirm="Restore this project?"
+                              isArchived={!!project.deletedAt}
+                            />
                           }
                         >
                           <ProjectForm
@@ -414,27 +409,6 @@ export default async function ProjectsPage({
                             </DetailField>
                           </DetailFields>
                         </div>
-
-                        {canEdit && (
-                          <div className="flex justify-end border-t border-border pt-4">
-                            {project.deletedAt ? (
-                              <ConfirmForm action={actions.restore} confirmMessage="Restore this project?">
-                                <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                  Restore
-                                </SubmitButton>
-                              </ConfirmForm>
-                            ) : (
-                              <ConfirmForm
-                                action={actions.archive}
-                                confirmMessage="Archive this project? Its Modules, Requirements, Scenarios, Test Groups, and Test Cases are kept and can be restored later."
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                  Archive
-                                </SubmitButton>
-                              </ConfirmForm>
-                            )}
-                          </div>
-                        )}
                       </div>
                     }
                   />

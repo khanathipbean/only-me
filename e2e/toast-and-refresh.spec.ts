@@ -90,9 +90,10 @@ test("archiving a Module takes it off the list straight away", async ({ page }) 
   const row = page.getByRole("row", { name: new RegExp(moduleName) });
   await expect(row).toBeVisible();
 
-  // Archive, through the row's own Edit dialog.
-  await row.getByRole("button", { name: /edit/i }).click();
-  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  // Archive, through the row's own "⋮" menu — not the edit dialog, which is
+  // for editing.
+  await row.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
 
   // The point of the whole test: no reload, no second click — the row is gone

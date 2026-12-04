@@ -1,20 +1,15 @@
 import { redirect } from "next/navigation";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
 import { listModulesForProject } from "@/lib/modules";
 import { listFeaturesForModule, listFeaturesForProjectNotes } from "@/lib/requirements";
-import {
-  LinkValidationError,
-  archiveLink,
-  createLink,
-  listLinksForProjectPage,
-  restoreLink,
-  updateLink,
-} from "@/lib/links";
+import { LinkValidationError, archiveLink, createLink, listLinksForProjectPage, restoreLink, updateLink } from "@/lib/links";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { DismissibleAlert } from "@/components/DismissibleAlert";
-import { ConfirmForm } from "@/components/ConfirmForm";
+
 import { FilterForm } from "@/components/FilterForm";
 import { ResultCount } from "@/components/ui/ResultCount";
 import { resourcesBreadcrumb, nameOr } from "@/lib/breadcrumb";
@@ -33,18 +28,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ArrowUpRightIcon } from "@/components/icons";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { listHrefWithFilters } from "@/lib/hrefs";
-import {
-  inputClass,
-  labelClass,
-  mutedTextClass,
-  pageClass,
-  tableClass,
-  tableWrapClass,
-  tdCenterClass,
-  tdClass,
-  thCenterClass,
-  thClass,
-} from "@/lib/ui";
+import { inputClass, labelClass, mutedTextClass, pageClass, tableClass, tableWrapClass, tdCenterClass, tdClass, thCenterClass, thClass } from "@/lib/ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -380,13 +364,13 @@ export default async function LinksPage({
       </div>
 
       {links.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived links."
             : hasFilters
               ? "No links match your search."
               : "No links yet. Paste the address of a ticket, a sheet or the environment being tested, so the next person does not have to go looking for it."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -466,6 +450,15 @@ export default async function LinksPage({
                           label={link.title}
                           title="Edit Link"
                           openOnMount={!!error && editId === link.id}
+                          extraItems={
+                            <RowMenuActions
+                              archiveAction={actions.archive}
+                              archiveConfirm="Archive this link?"
+                              restoreAction={actions.restore}
+                              restoreConfirm="Restore this link?"
+                              isArchived={showArchived}
+                            />
+                          }
                         >
                           {error && editId === link.id && (
                             <p
@@ -487,32 +480,11 @@ export default async function LinksPage({
                               url: link.url,
                             })}
                           </form>
-                          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                            {showArchived ? (
-                              <ConfirmForm
-                                action={actions.restore}
-                                confirmMessage="Restore this link?"
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                  Restore
-                                </SubmitButton>
-                              </ConfirmForm>
-                            ) : (
-                              <ConfirmForm
-                                action={actions.archive}
-                                confirmMessage="Archive this link?"
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                  Archive
-                                </SubmitButton>
-                              </ConfirmForm>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <DialogCloseButton />
-                              <FormSubmitButton formId={`edit-link-${link.id}`}>
-                                Save
-                              </FormSubmitButton>
-                            </div>
+                          <div className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                            <DialogCloseButton />
+                            <FormSubmitButton formId={`edit-link-${link.id}`}>
+                              Save
+                            </FormSubmitButton>
                           </div>
                         </RowActions>
                       )}

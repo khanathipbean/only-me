@@ -56,8 +56,14 @@ export const textareaClass = `${inputClass} min-h-24`;
  *
  * Callers add their own `max-w-*`.
  */
+/* `overflow-visible` overrides the UA stylesheet's `overflow: auto`, so a
+ * dropdown opened near the edge of a short dialog can hang over that edge
+ * instead of being squeezed into the few pixels left inside it. Nothing is
+ * lost by it: every caller's inner wrapper carries the scrolling and the
+ * padding, and that padding is wider than this radius, so the corners stay
+ * round with nothing drawn into them. */
 export const dialogClass =
-  "m-auto w-full rounded-2xl border border-border bg-surface/75 p-0 text-left text-foreground shadow-2xl ring-1 ring-white/5 backdrop-blur-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm";
+  "m-auto w-full overflow-visible rounded-2xl border border-border bg-surface/75 p-0 text-left text-foreground shadow-2xl ring-1 ring-white/5 backdrop-blur-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm";
 
 /**
  * A checkbox drawn by the app rather than the OS. `text-brand` and

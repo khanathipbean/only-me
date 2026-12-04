@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -61,35 +62,55 @@ export function RowActions({
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(openOnMount);
   const [menuBox, setMenuBox] = useState<{ top: number; right: number } | null>(null);
+  /** The trigger's box at the moment the menu opened, kept so the correction
+   * below can re-measure against it without touching the DOM again. */
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
-  /** The menu's height, from what is in it: Edit, Open, and whatever the page
-   * added. Enough to know whether it fits below the trigger without rendering
-   * it first. */
-  const MENU_HEIGHT = 8 + 38 * (extraItems ? 3 : 2);
-
-  /** Measured on click rather than in an effect: the position is a direct
-   * consequence of the user's action, and computing it here keeps opening to
-   * a single render instead of "open, then correct the position". */
+  /** Opens downward, which is right nearly everywhere; the layout effect
+   * below moves it up if it turns out not to fit.
+   *
+   * The height used to be guessed from an item count — `8 + 38 * (extra ? 3 :
+   * 2)` — which was only ever true while every page added exactly one item.
+   * Pages now add up to four, so the guess ran short and a menu near the foot
+   * of the window opened off the bottom of it. */
   function toggleMenu() {
     if (menuOpen) {
       setMenuOpen(false);
       setMenuBox(null);
+      setAnchor(null);
       return;
     }
     // The wrapper hugs the trigger; `IconButton` takes no ref, and this avoids
     // widening a shared component for one caller.
     const rect = wrapperRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const openUpwards = rect.bottom + MENU_HEIGHT > window.innerHeight;
-    setMenuBox({
-      top: openUpwards ? rect.top - MENU_HEIGHT - 4 : rect.bottom + 4,
-      right: window.innerWidth - rect.right,
-    });
+    setAnchor(rect);
+    setMenuBox({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
     setMenuOpen(true);
   }
+
+  /** The correction, from the menu's real height. In a layout effect rather
+   * than an ordinary one so it lands before the browser paints: the reader
+   * never sees the first position. */
+  useLayoutEffect(() => {
+    if (!menuOpen || !anchor || !menuRef.current) {
+      return;
+    }
+    const height = menuRef.current.offsetHeight;
+    if (anchor.bottom + 4 + height <= window.innerHeight) {
+      return;
+    }
+    setMenuBox({
+      /* Never above the top edge either: a menu taller than the room above
+         the trigger is pinned to the window and scrolls with its own list
+         rather than being cut off at the head. */
+      top: Math.max(4, anchor.top - height - 4),
+      right: window.innerWidth - anchor.right,
+    });
+  }, [menuOpen, anchor]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -112,11 +133,21 @@ export function RowActions({
 
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", onScrollOrResize, true);
-    window.addEventListener("resize", onScrollOrResize);
+    /* Attached next frame, not in this same tick. Inserting the portalled
+       menu can itself fire a "scroll" event — the browser's own scroll
+       anchoring adjusting for content that just appeared — and caught
+       immediately that reads as a user scroll and closes the menu the
+       instant it opens. It showed up the moment these menus reached a page
+       long enough to anchor: on Users, the "⋮" lit up and nothing opened.
+       `Select` needed the same guard for the same reason. */
+    const raf = requestAnimationFrame(() => {
+      window.addEventListener("scroll", onScrollOrResize, true);
+      window.addEventListener("resize", onScrollOrResize);
+    });
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
     };
@@ -124,7 +155,15 @@ export function RowActions({
 
   const itemClass = rowMenuItemClass;
 
-  if (!openHref) {
+  /* A menu is worth its extra click only when there is a choice to make.
+   *
+   * This used to ask `openHref` alone, from when Open was the only thing that
+   * could sit beside Edit. Pages now hand over Archive, Duplicate and Delete
+   * through `extraItems`, and on a list whose rows have no page of their own
+   * — Modules, Links, Notes, rounds — that test was false, so the trigger
+   * went straight to the edit dialog and every item the page had passed was
+   * rendered nowhere at all. */
+  if (!openHref && !extraItems) {
     // Wrapped, not a fragment: returned bare, the `<dialog>` would become a
     // sibling of the button in whatever row lays these out, and a stray
     // participant in that flex line. Both branches now hand back exactly one
@@ -182,15 +221,18 @@ export function RowActions({
             <EditIcon />
             Edit
           </button>
-          <Link
-            role="menuitem"
-            href={openHref}
-            onClick={() => setMenuOpen(false)}
-            className={itemClass}
-          >
-              <ArrowUpRightIcon />
-              Open
-            </Link>
+            {/* Only where the row has a page of its own. */}
+            {openHref && (
+              <Link
+                role="menuitem"
+                href={openHref}
+                onClick={() => setMenuOpen(false)}
+                className={itemClass}
+              >
+                <ArrowUpRightIcon />
+                Open
+              </Link>
+            )}
             {extraItems}
           </div>,
           document.body,

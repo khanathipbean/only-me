@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
@@ -193,13 +194,13 @@ export default async function ResourcesPage({ params, searchParams }: PageProps<
       </div>
 
       {result.items.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "Nothing archived here."
             : hasFilters
               ? "Nothing matches your search."
               : "Nothing yet. Write a note, upload a file, or paste the address of something that lives elsewhere."}
-        </p>
+        </EmptyState>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-surface">
           {result.items.map((row) => (

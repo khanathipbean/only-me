@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openRowMenu } from "./support/row-menu";
 import { E2E_VIEWER_EMAIL } from "./support/credentials";
 
 /**
@@ -227,14 +228,15 @@ test("deleting a user is offered in the row, and asks first", async ({ page }) =
     .getByRole("row")
     .filter({ has: page.getByRole("cell", { name: E2E_VIEWER_EMAIL, exact: true }) });
 
-  await expect(row.getByRole("button", { name: "Edit access" })).toBeVisible();
+  await openRowMenu(page, row.getByRole("button", { name: /^Actions for/ }));
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
 
   /* Enabled only once the page is running. `ConfirmForm` disables itself
      until then, because a Next server-action form posts without JavaScript
      while the question it asks does not exist until React has hydrated —
      clicking inside that window used to delete the account outright, which
      is how this was found. */
-  const remove = row.getByRole("button", { name: /^Delete / });
+  const remove = page.getByRole("menuitem", { name: "Delete" });
   await expect(remove).toBeEnabled();
   await remove.click();
 

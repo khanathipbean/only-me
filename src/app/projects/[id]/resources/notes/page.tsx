@@ -1,20 +1,16 @@
 import { redirect } from "next/navigation";
+import { DateField } from "@/components/ui/DateField";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
 import { listModulesForProject } from "@/lib/modules";
 import { listFeaturesForModule, listFeaturesForProjectNotes } from "@/lib/requirements";
-import {
-  NoteValidationError,
-  archiveNote,
-  createNote,
-  listNotesForProjectPage,
-  restoreNote,
-  updateNote,
-} from "@/lib/notes";
+import { NoteValidationError, archiveNote, createNote, listNotesForProjectPage, restoreNote, updateNote } from "@/lib/notes";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { DismissibleAlert } from "@/components/DismissibleAlert";
-import { ConfirmForm } from "@/components/ConfirmForm";
+
 import { FilterForm } from "@/components/FilterForm";
 import { ResultCount } from "@/components/ui/ResultCount";
 import { ExpandableRow } from "@/components/ui/ExpandableRow";
@@ -33,18 +29,7 @@ import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
 import { Badge } from "@/components/ui/Badge";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { listHrefWithFilters } from "@/lib/hrefs";
-import {
-  inputClass,
-  labelClass,
-  mutedTextClass,
-  pageClass,
-  tableClass,
-  tableWrapClass,
-  tdClass,
-  textareaClass,
-  thCenterClass,
-  thClass,
-} from "@/lib/ui";
+import { inputClass, labelClass, pageClass, tableClass, tableWrapClass, tdClass, textareaClass, thCenterClass, thClass } from "@/lib/ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -282,11 +267,9 @@ export default async function NotesPage({
         </label>
         <label className={labelClass}>
           Date
-          <input
-            type="date"
+          <DateField
             name="occurredOn"
             defaultValue={toDateInputValue(defaults?.occurredOn ?? null)}
-            className={inputClass}
           />
           <span className="text-xs font-normal text-muted">
             When it happened, if that differs from today. The list is ordered by this.
@@ -412,13 +395,13 @@ export default async function NotesPage({
       </div>
 
       {notes.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived notes."
             : hasFilters
               ? "No notes match your search."
               : "No notes yet. Write down what a meeting decided, or why a Requirement reads the way it does."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -516,6 +499,15 @@ export default async function NotesPage({
                         label={note.title}
                         title="Edit Note"
                         openOnMount={!!error && editId === note.id}
+                        extraItems={
+                          <RowMenuActions
+                            archiveAction={actions.archive}
+                            archiveConfirm="Archive this note?"
+                            restoreAction={actions.restore}
+                            restoreConfirm="Restore this note?"
+                            isArchived={showArchived}
+                          />
+                        }
                       >
                         {error && editId === note.id && (
                           <p
@@ -538,26 +530,11 @@ export default async function NotesPage({
                             occurredOn: note.occurredOn,
                           })}
                         </form>
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                          {showArchived ? (
-                            <ConfirmForm action={actions.restore} confirmMessage="Restore this note?">
-                              <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                Restore
-                              </SubmitButton>
-                            </ConfirmForm>
-                          ) : (
-                            <ConfirmForm action={actions.archive} confirmMessage="Archive this note?">
-                              <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                Archive
-                              </SubmitButton>
-                            </ConfirmForm>
-                          )}
-                          <div className="flex items-center gap-2">
-                            <DialogCloseButton />
-                            <FormSubmitButton formId={`edit-note-${note.id}`}>
-                              Save
-                            </FormSubmitButton>
-                          </div>
+                        <div className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                          <DialogCloseButton />
+                          <FormSubmitButton formId={`edit-note-${note.id}`}>
+                            Save
+                          </FormSubmitButton>
                         </div>
                       </RowActions>
                       ) : undefined

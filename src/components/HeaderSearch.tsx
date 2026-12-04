@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Badge, type Tone } from "@/components/ui/Badge";
@@ -259,9 +260,9 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
               })}
             </div>
           ) : (
-            <p className="px-4 py-3 text-sm text-muted">
+            <EmptyState filtered compact>
               No results for &quot;{term}&quot;. Clear the box to carry on where you were.
-            </p>
+            </EmptyState>
           )}
         </div>
       )}

@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { InfoHint } from "@/components/ui/InfoHint";
+import { EmptyState } from "@/components/ui/EmptyState";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -26,7 +28,6 @@ import {
   formRowClass,
   inputClass,
   labelClass,
-  mutedTextClass,
   pageClass,
   thClass,
 } from "@/lib/ui";
@@ -243,7 +244,20 @@ export default async function ProblemCasesPage({
 
       <PageHeader
         title="Problem Cases"
-        subtitle="Every case anyone has answered for, grouped by the shape its results make — what broke, what cannot be trusted, and what has never given anyone trouble."
+        subtitle={
+          /* The aside about what is *not* here used to be a line of small
+             print under the last section, where it was read once and then
+             cost a line of the page forever. It belongs beside the sentence
+             it qualifies, for whoever wants it. */
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            Every case anyone has answered for, grouped by the shape its results make — what
+            broke, what cannot be trusted, and what has never given anyone trouble.
+            <InfoHint
+              ariaLabel="Why a case might not be here"
+              label="A case nobody has answered for is not here — with no pass and no fail there is no shape to show. The Runs column on a Test Group's list is where those are found."
+            />
+          </span>
+        }
       />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -307,11 +321,11 @@ export default async function ProblemCasesPage({
       </div>
 
       {shown.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {hasFilters
             ? "No case matches those filters."
             : "Nothing to show yet — no case in this project has been answered pass or fail."}
-        </p>
+        </EmptyState>
       ) : (
         PROBLEM_PATTERN_ORDER.filter((key) => byPattern.has(key)).map((key) => {
           const section = SECTIONS[key];
@@ -445,10 +459,6 @@ export default async function ProblemCasesPage({
         })
       )}
 
-      <p className="text-xs text-muted">
-        A case nobody has answered for is not here — with no pass and no fail there is no
-        shape to show. The Runs column on a Test Group&apos;s list is where those are found.
-      </p>
     </main>
   );
 }

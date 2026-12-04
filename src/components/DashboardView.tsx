@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { PRIORITY_VALUES, TEST_RESULT_VALUES, WORKFLOW_STATUS_VALUES } from "@/lib/enums";
@@ -711,7 +712,7 @@ function SummaryWidget({
   if (data.counts.testCases === 0) {
     return (
       <WidgetShell label="Overview">
-        <p className="text-sm text-muted">No results match the current filters.</p>
+        <EmptyState filtered compact>No results match the current filters.</EmptyState>
       </WidgetShell>
     );
   }
@@ -1180,7 +1181,7 @@ function TreeWidget({
   if (data.tree.length === 0) {
     return (
       <WidgetShell label="Hierarchy">
-        <p className="text-sm text-muted">No results match the current filters.</p>
+        <EmptyState filtered compact>No results match the current filters.</EmptyState>
       </WidgetShell>
     );
   }

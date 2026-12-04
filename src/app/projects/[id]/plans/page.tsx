@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DateField } from "@/components/ui/DateField";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -341,22 +343,12 @@ export default async function TestPlansPage({
             />
           </label>
           <label className={labelClass}>
-            Start date
-            <input
-              type="date"
-              name="startsOn"
-              defaultValue={asInput(defaults?.startsOn)}
-              className={inputClass}
-            />
+            Start Date
+            <DateField name="startsOn" defaultValue={asInput(defaults?.startsOn)} />
           </label>
           <label className={labelClass}>
-            End date
-            <input
-              type="date"
-              name="endsOn"
-              defaultValue={asInput(defaults?.endsOn)}
-              className={inputClass}
-            />
+            End Date
+            <DateField name="endsOn" defaultValue={asInput(defaults?.endsOn)} />
           </label>
         </div>
         <label className={labelClass}>
@@ -477,11 +469,11 @@ export default async function TestPlansPage({
       </div>
 
       {plans.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {hasFilters
             ? "No plans match your search."
             : "No test plans yet. A plan is one phase of testing — give it an objective and an owner, then choose the cases it covers."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>

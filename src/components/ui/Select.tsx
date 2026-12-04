@@ -175,46 +175,48 @@ export function Select({
       // of one got cut short and needed its own internal scroll to reach the
       // rest — the same fix `Tooltip` needed for the same reason.
       const target = trigger.closest("dialog") ?? document.body;
-      const containingRect =
-        target === document.body
-          ? { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight }
-          : target.getBoundingClientRect();
+      // Where `fixed` coordinates are measured from. A dialog carries
+      // `backdrop-filter`, which makes it the containing block for any fixed
+      // descendant, so inside one the list's top/left are relative to the
+      // dialog's own box rather than the viewport.
+      const originRect =
+        target === document.body ? { top: 0, left: 0 } : target.getBoundingClientRect();
+      // How much room there actually is. The viewport, deliberately, not the
+      // dialog: a dialog is sized to its contents, so a short one — a picker
+      // whose list came back empty is about 200px tall — left no space either
+      // side of the trigger, and a two-option list was squeezed into a
+      // scrolling box 80px high. A containing block positions a fixed child;
+      // it does not clip it, so the list may hang over the dialog's edge and
+      // still be read in full.
+      const roomRect = { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight };
 
-      // Clamped to whichever box it's confined to, rather than letting it
-      // extend past that box's own edge on a fixed `max-h-60`: a `position:
-      // fixed` descendant still counts toward a filter/backdrop-filter
-      // ancestor's own scrollable area (the same reason a dialog needed the
-      // portal in the first place), so one left to overflow the dialog made
-      // the DIALOG grow a phantom scrollbar with nothing below it to reach.
       const GAP = 4;
       const rowHeightEstimate = 34;
       const searchRowHeight = searchable ? 45 : 0;
       const wantedHeight = Math.min(
-        280,
+        320,
         options.length * rowHeightEstimate + 8 + searchRowHeight,
       );
-      const spaceBelow = containingRect.bottom - rect.bottom - GAP;
-      const spaceAbove = rect.top - containingRect.top - GAP;
+      const spaceBelow = roomRect.bottom - rect.bottom - GAP;
+      const spaceAbove = rect.top - roomRect.top - GAP;
       const above = spaceBelow < wantedHeight && spaceAbove > spaceBelow;
-      const maxHeight = Math.max(80, Math.min(280, above ? spaceAbove : spaceBelow));
+      const maxHeight = Math.max(120, Math.min(320, above ? spaceAbove : spaceBelow));
 
       setListBox({
-        top: (above ? rect.top - GAP : rect.bottom + GAP) - containingRect.top,
-        left: rect.left - containingRect.left,
+        top: (above ? rect.top - GAP : rect.bottom + GAP) - originRect.top,
+        left: rect.left - originRect.left,
         // The trigger's width is the floor, not the width. Pinning the list to
         // it exactly looked tidy on a wide field and broke every narrow one:
         // a filter select is about sixty pixels, so "Critical" came out as
         // "Critic / al" over two lines.
         width: rect.width,
-        // ...and the ceiling is whichever comes first, the container's own
-        // edge or a width past which a dropdown stops reading as a dropdown.
-        // Without the first, a `fixed` child still counts toward a dialog's
-        // scrollable area and dragged a horizontal scrollbar onto it; without
-        // the second, one long option turned the list into a banner across
-        // the page.
+        // ...and the ceiling is whichever comes first, the window's own edge
+        // or a width past which a dropdown stops reading as a dropdown.
+        // Without the first, a long option runs off-screen; without the
+        // second, it turns the list into a banner across the page.
         maxWidth: Math.max(
           rect.width,
-          Math.min(CONTENT_MAX_WIDTH, containingRect.right - rect.left - GAP),
+          Math.min(CONTENT_MAX_WIDTH, roomRect.right - rect.left - GAP),
         ),
         maxHeight,
         above,

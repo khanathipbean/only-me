@@ -222,3 +222,57 @@ test("a new round starts with the plan's cases when the form asks", async ({ pag
   /* The round opens holding exactly the plan's scope — one step, not two. */
   await expect(page.getByText(`(${inScope} total)`)).toBeVisible();
 });
+
+test("the scope has filters and paging of its own", async ({ page }) => {
+  const projectId = await openProject(page);
+  const name = uniqueName("Filtered");
+  await makePlan(page, projectId, name);
+  /* Without the query, which at this point is the "plan created" toast.
+     Appending `?pageSize=5` to a URL that already has a `?` produces an
+     address whose parameters nothing reads — and an assertion written
+     against it passes for no reason. */
+  const planUrl = page.url().split("?")[0];
+
+  await page.getByRole("button", { name: "Add cases" }).click();
+  const picker = page.getByRole("dialog", { name: "Add cases to this plan" });
+  await picker.getByRole("button", { name: /^Add \d+ to plan/ }).click();
+  /* The toast, not the URL: the page is *already* at a `?toast=` address —
+     creating the plan put it there — so waiting on the parameter returns at
+     once and the `goto` below cancels the action mid-flight. The plan then
+     has an empty scope and the next line fails for a reason that has nothing
+     to do with what this test is about. */
+  await expect(page.getByText(/added to the scope/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(planUrl);
+
+  const inScope = await page.locator("tbody tr").count();
+  expect(inScope).toBeGreaterThan(0);
+
+  /* The scope's controls, by their own names. The picker inside the modal
+     carries a Module select and a search box too — the two sets are named
+     apart on purpose, and asking by the shared label would find both. */
+  const scopeFilters = page.locator('form:has(select[name="scopeModuleId"])');
+  await expect(scopeFilters.locator('select[name="result"]')).toBeVisible();
+
+  /* Nothing has been run against this plan, so every case reads NOT RUN.
+     Asking for PASSED must empty the table — and say so as a scope that is
+     filtered, not a scope that is empty. */
+  await scopeFilters.locator('select[name="result"]').selectOption("PASSED");
+  await page.waitForURL(/result=PASSED/);
+  await expect(page.getByText(/No case in this scope matches those filters/)).toBeVisible();
+  /* And the plan's own figure is untouched: a filter hides rows, it does not
+     take anything out of the scope. */
+  await expect(page.getByText(`${inScope} in scope`)).toBeVisible();
+
+  /* Clearing brings them all back. */
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(inScope);
+
+  /* And the table pages. The footer counts the scope, not the whole project,
+     and the size in the URL is the one the control reports — which is what
+     says this table owns `pageSize` rather than reading somebody else's. */
+  await expect(page.getByText(`(${inScope} total)`)).toBeVisible();
+  await page.goto(`${planUrl}?pageSize=5`);
+  await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveText("5");
+  await expect(page.locator("tbody tr")).toHaveCount(Math.min(inScope, 5));
+});

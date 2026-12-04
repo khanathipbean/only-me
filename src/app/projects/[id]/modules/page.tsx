@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -15,7 +17,6 @@ import {
 } from "@/lib/modules";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { DismissibleAlert } from "@/components/DismissibleAlert";
-import { ConfirmForm } from "@/components/ConfirmForm";
 import { FilterForm } from "@/components/FilterForm";
 import { ResultCount } from "@/components/ui/ResultCount";
 import { modulesListBreadcrumb, nameOr } from "@/lib/breadcrumb";
@@ -26,18 +27,17 @@ import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { RequiredMark } from "@/components/forms/RequiredMark";
 import { RowActions } from "@/components/ui/RowActions";
-import { IconButton } from "@/components/ui/Button";
+
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Select } from "@/components/ui/Select";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
-import { FileCsvIcon, FileExcelIcon, TrashIcon, UploadIcon } from "@/components/icons";
+import { FileCsvIcon, FileExcelIcon, UploadIcon } from "@/components/icons";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { listHrefWithFilters } from "@/lib/hrefs";
 import {
   inputClass,
   labelClass,
-  mutedTextClass,
   pageClass,
   tableClass,
   tableWrapClass,
@@ -314,13 +314,13 @@ export default async function ModulesPage({
       </div>
 
       {modules.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived Modules."
             : hasFilters
               ? "No Modules match your search."
               : "No Modules yet. Add one at a time, or fill the whole hierarchy — Modules, Requirements, Scenarios, Test Groups and Test Cases — from a single sheet."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -367,6 +367,19 @@ export default async function ModulesPage({
                           label={module.name}
                           title="Edit Module"
                           openOnMount={!!error && editId === module.id}
+                          extraItems={
+                            <RowMenuActions
+                              duplicateAction={actions.duplicate}
+                              duplicateConfirm="Duplicate this Module? Its Requirements are not copied."
+                              archiveAction={actions.archive}
+                              archiveConfirm="Archive this Module?"
+                              restoreAction={actions.restore}
+                              restoreConfirm="Restore this Module?"
+                              deleteAction={actions.remove}
+                              deleteConfirm={`Delete this Module? It carries ${module._count.requirements} requirement(s), and everything under them goes too. This cannot be undone from the UI.`}
+                              isArchived={showArchived}
+                            />
+                          }
                         >
                           {error && editId === module.id && (
                             <p
@@ -394,57 +407,11 @@ export default async function ModulesPage({
                               />
                             </label>
                           </form>
-                          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                            <div className="flex items-center gap-2">
-                              <ConfirmForm
-                                action={actions.duplicate}
-                                confirmMessage="Duplicate this Module? Its Requirements are not copied."
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Duplicating…">
-                                  Duplicate
-                                </SubmitButton>
-                              </ConfirmForm>
-                              {showArchived ? (
-                                <ConfirmForm
-                                  action={actions.restore}
-                                  confirmMessage="Restore this Module?"
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                    Restore
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              ) : (
-                                <ConfirmForm
-                                  action={actions.archive}
-                                  confirmMessage="Archive this Module?"
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                    Archive
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              )}
-                              <ConfirmForm
-                                action={actions.remove}
-                                confirmMessage={`Delete this Module? It carries ${module._count.requirements} requirement(s), and everything under them goes too. This cannot be undone from the UI.`}
-                                variant="danger"
-                              >
-                                <IconButton
-                                  type="submit"
-                                  variant="danger"
-                                  iconSize="lg"
-                                  aria-label="Delete"
-                                  title="Delete"
-                                >
-                                  <TrashIcon />
-                                </IconButton>
-                              </ConfirmForm>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <DialogCloseButton />
-                              <FormSubmitButton formId={`edit-module-${module.id}`}>
-                                Save
-                              </FormSubmitButton>
-                            </div>
+                          <div className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                            <DialogCloseButton />
+                            <FormSubmitButton formId={`edit-module-${module.id}`}>
+                              Save
+                            </FormSubmitButton>
                           </div>
                         </RowActions>
                         )}

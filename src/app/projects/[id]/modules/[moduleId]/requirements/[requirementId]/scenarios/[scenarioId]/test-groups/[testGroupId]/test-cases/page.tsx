@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getTestGroupWithProjectId } from "@/lib/test-groups";
@@ -54,7 +55,6 @@ import {
 import {
   inputClass,
   labelClass,
-  mutedTextClass,
   pageClass,
   tableClass,
   tableWrapClass,
@@ -419,11 +419,11 @@ export default async function TestCasesPage({
       </div>
 
       {testCases.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {hasFilters
             ? "No Test Cases match your search/filters."
             : "No Test Cases yet. Create one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         <>
           {canEdit && (

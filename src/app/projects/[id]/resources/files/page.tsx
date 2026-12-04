@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
@@ -228,9 +229,9 @@ export default async function ProjectFilesPage({
       </div>
 
       {groups.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {hasFilters ? "No files match your search/filters." : "No files yet. Add one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         groups.map((group) => (
           <section key={group.module} className="flex flex-col gap-3">

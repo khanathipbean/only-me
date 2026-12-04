@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { DateField } from "@/components/ui/DateField";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { LockIcon, UnlockIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -43,6 +47,7 @@ import {
   labelClass,
   mutedTextClass,
   pageClass,
+  rowMenuItemClass,
   tableClass,
   tableWrapClass,
   tdCenterClass,
@@ -326,12 +331,12 @@ export default async function TestRunsPage({
                 </label>
               )}
               <label className={labelClass}>
-                Starts on
-                <input type="date" name="startsOn" className={inputClass} />
+                Start Date
+                <DateField name="startsOn" />
               </label>
               <label className={labelClass}>
-                Ends on
-                <input type="date" name="endsOn" className={inputClass} />
+                End Date
+                <DateField name="endsOn" />
               </label>
               <div className="mt-2 flex flex-wrap justify-end gap-2 sm:col-span-2">
                 <DialogCloseButton />
@@ -408,13 +413,13 @@ export default async function TestRunsPage({
       </div>
 
       {runs.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived runs."
             : hasFilters
               ? "No runs match your search."
               : "No runs yet. Create one to re-test cases you already have."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -507,6 +512,38 @@ export default async function TestRunsPage({
                           label={run.name}
                           title="Edit Run"
                           openOnMount={!!error && editId === run.id}
+                          extraItems={
+                            <RowMenuActions
+                              archiveAction={actions.archive}
+                              archiveConfirm="Archive this run? Its results are kept."
+                              restoreAction={actions.restore}
+                              restoreConfirm="Restore this run?"
+                              isArchived={showArchived}
+                              leading={
+                                run.status === "OPEN" ? (
+                                  <ConfirmForm
+                                    action={actions.close}
+                                    confirmMessage="Close this run? Its results can't be changed until it is reopened."
+                                  >
+                                    <button type="submit" role="menuitem" className={rowMenuItemClass}>
+                                      <LockIcon />
+                                      Close run
+                                    </button>
+                                  </ConfirmForm>
+                                ) : (
+                                  <ConfirmForm
+                                    action={actions.reopen}
+                                    confirmMessage="Reopen this run so its results can be changed again?"
+                                  >
+                                    <button type="submit" role="menuitem" className={rowMenuItemClass}>
+                                      <UnlockIcon />
+                                      Reopen run
+                                    </button>
+                                  </ConfirmForm>
+                                )
+                              }
+                            />
+                          }
                         >
                           {error && editId === run.id && (
                             <p
@@ -559,21 +596,17 @@ export default async function TestRunsPage({
                               </label>
                             )}
                             <label className={labelClass}>
-                              Starts on
-                              <input
-                                type="date"
+                              Start Date
+                              <DateField
                                 name="startsOn"
                                 defaultValue={toDateInputValue(run.startsOn)}
-                                className={inputClass}
                               />
                             </label>
                             <label className={labelClass}>
-                              Ends on
-                              <input
-                                type="date"
+                              End Date
+                              <DateField
                                 name="endsOn"
                                 defaultValue={toDateInputValue(run.endsOn)}
-                                className={inputClass}
                               />
                             </label>
                           </form>
@@ -591,56 +624,14 @@ export default async function TestRunsPage({
                               `useFormStatus` only reports an ancestor form, so a
                               plain SubmitButton out here would never show its
                               pending state. */}
-                          <section className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                            <div className="flex flex-wrap gap-2">
-                              {run.status === "OPEN" ? (
-                                <ConfirmForm
-                                  action={actions.close}
-                                  confirmMessage="Close this run? Its results can't be changed until it is reopened."
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Closing…">
-                                    Close run
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              ) : (
-                                <ConfirmForm
-                                  action={actions.reopen}
-                                  confirmMessage="Reopen this run so its results can be changed again?"
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Reopening…">
-                                    Reopen run
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              )}
-                              {showArchived ? (
-                                <ConfirmForm
-                                  action={actions.restore}
-                                  confirmMessage="Restore this run?"
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                    Restore
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              ) : (
-                                <ConfirmForm
-                                  action={actions.archive}
-                                  confirmMessage="Archive this run? Its results are kept."
-                                >
-                                  <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                    Archive
-                                  </SubmitButton>
-                                </ConfirmForm>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <DialogCloseButton />
-                              <FormSubmitButton
-                                formId={`edit-run-${run.id}`}
-                                disabled={run.status === "CLOSED"}
-                              >
-                                Save
-                              </FormSubmitButton>
-                            </div>
+                          <section className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                            <DialogCloseButton />
+                            <FormSubmitButton
+                              formId={`edit-run-${run.id}`}
+                              disabled={run.status === "CLOSED"}
+                            >
+                              Save
+                            </FormSubmitButton>
                           </section>
                         </RowActions>
                       </div>

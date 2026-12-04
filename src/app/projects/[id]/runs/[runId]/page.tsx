@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -869,13 +870,13 @@ export default async function TestRunPage({
       )}
 
       {casePage.totalInRun === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState>
           No cases in this run yet. Use “Add test cases” to pick the ones to re-test.
-        </p>
+        </EmptyState>
       ) : casePage.total === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered>
           No case in this run matches those filters.
-        </p>
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-6">
           {Array.from(groups.entries()).map(([groupId, group], index, all) => {

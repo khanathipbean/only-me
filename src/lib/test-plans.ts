@@ -196,9 +196,23 @@ export async function planCaseIdsForNewRun(
   return (await readScope(testPlanId)).map((row) => row.testCaseId);
 }
 
-async function readScope(id: string) {
+async function readScope(id: string, filters: { moduleId?: string; search?: string } = {}) {
+  const narrowed =
+    filters.moduleId || filters.search
+      ? {
+          testCase: {
+            ...(filters.search
+              ? { name: { contains: filters.search, mode: "insensitive" as const } }
+              : {}),
+            ...(filters.moduleId
+              ? { testGroup: { scenario: { requirement: { moduleId: filters.moduleId } } } }
+              : {}),
+          },
+        }
+      : {};
+
   return prisma.testPlanCase.findMany({
-    where: { testPlanId: id },
+    where: { testPlanId: id, ...narrowed },
     select: {
       testCaseId: true,
       testCase: {
@@ -575,9 +589,30 @@ export async function summariseTestPlan(id: string): Promise<TestPlanSummary> {
 }
 
 /** The plan's scope with each case's latest result, for the detail page. */
-export async function listPlanCasesWithResults(id: string) {
-  const [scope, results] = await Promise.all([readScope(id), planResults(id)]);
-  return scope.map((row) => ({
+/**
+ * One page of a plan's scope, each case carrying the latest result the rounds
+ * under the plan have reported for it.
+ *
+ * The result filter and the paging are applied here rather than in SQL, and
+ * that is deliberate: the result is not a column on anything this query
+ * touches. It is resolved across every round under the plan by
+ * `planResults`, so a `WHERE` cannot see it, and a `LIMIT` applied before it
+ * would page a set that is about to change size. A plan is one phase of
+ * testing — its scope runs to tens or low hundreds of cases — so reading the
+ * matching rows and slicing them here costs the same two queries the
+ * unpaged version already cost.
+ *
+ * Module and name, which *are* columns, still narrow the query itself.
+ */
+export async function listPlanCasesWithResults(
+  id: string,
+  filters: { moduleId?: string; search?: string; result?: string } & PageFilters = {},
+) {
+  const [scope, results] = await Promise.all([
+    readScope(id, { moduleId: filters.moduleId, search: filters.search }),
+    planResults(id),
+  ]);
+  const rows = scope.map((row) => ({
     id: row.testCase.id,
     name: row.testCase.name,
     moduleId: row.testCase.testGroup.scenario.requirement.module.id,
@@ -591,6 +626,14 @@ export async function listPlanCasesWithResults(id: string) {
     testGroupName: row.testCase.testGroup.name,
     result: results.get(row.testCaseId) ?? ("NOT_RUN" as TestResult),
   }));
+
+  const matching = filters.result ? rows.filter((row) => row.result === filters.result) : rows;
+
+  return paginate(
+    filters,
+    async () => matching.length,
+    async ({ skip, take }) => matching.slice(skip, skip + take),
+  );
 }
 
 /** The rounds under a plan, newest first, with how far each got. */

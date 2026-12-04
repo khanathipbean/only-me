@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -312,11 +313,11 @@ export default async function MyWorkPage({
       {finishedTab ? (
         <FinishedList page={finished!} projectId={projectId} scope={scope} />
       ) : total === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={scope !== "me"}>
           {scope === "me"
             ? "A tester hands a case over from the round it failed in. When one arrives it shows up here, with what went wrong and what to do about it."
             : "Nothing matches this view."}
-        </p>
+        </EmptyState>
       ) : (
         WORK_STATES.map((state) => {
           const key = state.toLowerCase();
@@ -582,7 +583,7 @@ function FinishedList({
   scope: WorkScope;
 }) {
   if (page.total === 0) {
-    return <p className={mutedTextClass}>{FINISHED_EMPTY[scope]}</p>;
+    return <EmptyState>{FINISHED_EMPTY[scope]}</EmptyState>;
   }
 
   return (

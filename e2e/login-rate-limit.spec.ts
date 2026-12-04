@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openRowMenu } from "./support/row-menu";
 import { E2E_VIEWER_EMAIL, E2E_VIEWER_PASSWORD } from "./support/credentials";
 
 /**
@@ -84,7 +85,8 @@ test.describe("an administrator letting somebody back in", () => {
     const row = page.getByRole("row").filter({ hasText: E2E_VIEWER_EMAIL });
     await expect(row.getByText(/Locked/)).toBeVisible();
 
-    await row.getByRole("button", { name: /^Unlock/ }).click();
+    await openRowMenu(page, row.getByRole("button", { name: /^Actions for/ }));
+    await page.getByRole("menuitem", { name: "Unlock" }).click();
     await expect(row.getByText(/Locked/)).toHaveCount(0);
 
     // And the proof that the badge is not just hidden: they can sign in.

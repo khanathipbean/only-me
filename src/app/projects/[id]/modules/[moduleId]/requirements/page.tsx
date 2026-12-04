@@ -1,22 +1,14 @@
 import Link from "next/link";
+import { RowMenuActions } from "@/components/RowMenuActions";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import { getProjectById } from "@/lib/projects";
 import { getModuleById, listModulesForProject } from "@/lib/modules";
-import {
-  RequirementValidationError,
-  archiveRequirement,
-  createRequirement,
-  deleteRequirement,
-  duplicateRequirement,
-  listFeaturesForModule,
-  listRequirementsForProjectPage,
-  restoreRequirement,
-  updateRequirement,
-} from "@/lib/requirements";
+import { RequirementValidationError, archiveRequirement, createRequirement, deleteRequirement, duplicateRequirement, listFeaturesForModule, listRequirementsForProjectPage, restoreRequirement, updateRequirement } from "@/lib/requirements";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { ConfirmForm } from "@/components/ConfirmForm";
+
 import { FilterForm } from "@/components/FilterForm";
 import { ResultCount } from "@/components/ui/ResultCount";
 import { nameOr, requirementsListBreadcrumb } from "@/lib/breadcrumb";
@@ -30,31 +22,13 @@ import { DetailField, DetailFields } from "@/components/ui/DetailFields";
 import { ExpandableRow } from "@/components/ui/ExpandableRow";
 import { RowActions } from "@/components/ui/RowActions";
 import { Badge, priorityTone, workflowStatusTone } from "@/components/ui/Badge";
-import { IconButton } from "@/components/ui/Button";
+
 import { FormSubmitButton } from "@/components/FormSubmitButton";
-import { SubmitButton } from "@/components/SubmitButton";
+
 import { Select } from "@/components/ui/Select";
-import { TrashIcon } from "@/components/icons";
-import {
-  ChoiceError,
-  PRIORITY_OPTIONS,
-  PRIORITY_VALUES,
-  WORKFLOW_STATUS_OPTIONS,
-  WORKFLOW_STATUS_VALUES,
-  readChoice,
-} from "@/lib/enums";
-import {
-  inputClass,
-  labelClass,
-  mutedTextClass,
-  pageClass,
-  tableClass,
-  tableWrapClass,
-  tdCenterClass,
-  tdClass,
-  thCenterClass,
-  thClass,
-} from "@/lib/ui";
+
+import { ChoiceError, PRIORITY_OPTIONS, PRIORITY_VALUES, WORKFLOW_STATUS_OPTIONS, WORKFLOW_STATUS_VALUES, readChoice } from "@/lib/enums";
+import { inputClass, labelClass, pageClass, tableClass, tableWrapClass, tdCenterClass, tdClass, thCenterClass, thClass } from "@/lib/ui";
 import type { Priority, WorkflowStatus } from "@/generated/prisma/client";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { listHrefWithFilters } from "@/lib/hrefs";
@@ -376,13 +350,13 @@ export default async function RequirementsPage({
       </div>
 
       {requirements.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived Requirements in this Module."
             : hasFilters
               ? "No Requirements match your search/filters."
               : "No Requirements yet. Create one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -458,6 +432,19 @@ export default async function RequirementsPage({
                         label={requirement.name}
                         title="Edit Requirement"
                         openOnMount={!!error && editId === requirement.id}
+                        extraItems={
+                          <RowMenuActions
+                            duplicateAction={actions.duplicate}
+                            duplicateConfirm="Duplicate this Requirement? Its Scenarios are not copied."
+                            archiveAction={actions.archive}
+                            archiveConfirm="Archive this Requirement?"
+                            restoreAction={actions.restore}
+                            restoreConfirm="Restore this Requirement?"
+                            deleteAction={actions.remove}
+                            deleteConfirm={`Delete this Requirement? It carries ${requirement._count.scenarios} scenario(s), and everything under them goes too. This cannot be undone from the UI.`}
+                            isArchived={showArchived}
+                          />
+                        }
                       >
                         <RequirementForm
                           action={actions.update}
@@ -478,57 +465,11 @@ export default async function RequirementsPage({
                             status: requirement.status,
                           }}
                         />
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
-                          <div className="flex items-center gap-2">
-                            <ConfirmForm
-                              action={actions.duplicate}
-                              confirmMessage="Duplicate this Requirement? Its Scenarios are not copied."
-                            >
-                              <SubmitButton variant="secondary" pendingLabel="Duplicating…">
-                                Duplicate
-                              </SubmitButton>
-                            </ConfirmForm>
-                            {showArchived ? (
-                              <ConfirmForm
-                                action={actions.restore}
-                                confirmMessage="Restore this Requirement?"
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Restoring…">
-                                  Restore
-                                </SubmitButton>
-                              </ConfirmForm>
-                            ) : (
-                              <ConfirmForm
-                                action={actions.archive}
-                                confirmMessage="Archive this Requirement?"
-                              >
-                                <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                                  Archive
-                                </SubmitButton>
-                              </ConfirmForm>
-                            )}
-                            <ConfirmForm
-                              action={actions.remove}
-                              confirmMessage={`Delete this Requirement? It carries ${requirement._count.scenarios} scenario(s), and everything under them goes too. This cannot be undone from the UI.`}
-                              variant="danger"
-                            >
-                              <IconButton
-                                type="submit"
-                                variant="danger"
-                                iconSize="lg"
-                                aria-label="Delete"
-                                title="Delete"
-                              >
-                                <TrashIcon />
-                              </IconButton>
-                            </ConfirmForm>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <DialogCloseButton />
-                            <FormSubmitButton formId={`edit-requirement-${requirement.id}`}>
-                              Save
-                            </FormSubmitButton>
-                          </div>
+                        <div className="mt-6 flex items-center justify-end gap-2 border-t border-border pt-5">
+                          <DialogCloseButton />
+                          <FormSubmitButton formId={`edit-requirement-${requirement.id}`}>
+                            Save
+                          </FormSubmitButton>
                         </div>
                       </RowActions>
                       ) : undefined

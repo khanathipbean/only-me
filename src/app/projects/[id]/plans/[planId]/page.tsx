@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -22,15 +23,19 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Modal } from "@/components/ui/Modal";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
+import { Pagination } from "@/components/ui/Pagination";
+import { ResultCount } from "@/components/ui/ResultCount";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, testResultTone } from "@/components/ui/Badge";
 import { testPlanBreadcrumb, nameOr } from "@/lib/breadcrumb";
 import { testCaseHref } from "@/lib/hrefs";
 import { formatDate } from "@/lib/dates";
+import { TEST_RESULT_OPTIONS } from "@/lib/enums";
 import { withToast } from "@/lib/toast";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { planStatusLabel, planStatusTone } from "@/lib/test-plan-ui";
 import {
+  formRowClass,
   inputClass,
   labelClass,
   mutedTextClass,
@@ -66,10 +71,23 @@ export default async function TestPlanPage({
   searchParams,
 }: {
   params: Promise<{ id: string; planId: string }>;
-  searchParams: Promise<{ moduleId?: string; search?: string }>;
+  searchParams: Promise<{
+    /* The "Add cases" picker's own two. */
+    moduleId?: string;
+    search?: string;
+    /* The scope table's, deliberately not sharing names with the picker's
+       above — both sets live in the same query string, and one form clearing
+       the other's field is the bug that shape invites. */
+    scopeModuleId?: string;
+    scopeSearch?: string;
+    result?: string;
+    page?: string;
+    pageSize?: string;
+  }>;
 }) {
   const { id: projectId, planId } = await params;
-  const { moduleId, search } = await searchParams;
+  const { moduleId, search, scopeModuleId, scopeSearch, result, page, pageSize } =
+    await searchParams;
   const session = await auth();
 
   const membership = await requireCapabilityOrNotFound(session!.user.id, projectId, "plans.view");
@@ -83,16 +101,23 @@ export default async function TestPlanPage({
     notFound();
   }
 
-  const [project, summary, cases, runs, modules] = await Promise.all([
+  const [project, summary, casePage, runs, modules] = await Promise.all([
     getProjectById(projectId),
     summariseTestPlan(plan.id),
-    listPlanCasesWithResults(plan.id),
+    listPlanCasesWithResults(plan.id, {
+      moduleId: scopeModuleId,
+      search: scopeSearch,
+      result,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    }),
     listRunsForPlan(plan.id),
     listModulesForProject(projectId),
   ]);
 
   const planPath = `/projects/${projectId}/plans/${plan.id}`;
   const hasFilters = Boolean(moduleId || search);
+  const hasScopeFilters = Boolean(scopeModuleId || scopeSearch || result);
   const candidates = canEdit
     ? await listCandidateCasesForPlan(plan.id, { moduleId, search })
     : [];
@@ -267,11 +292,11 @@ export default async function TestPlanPage({
                   </label>
                 </FilterForm>
                 {candidates.length === 0 ? (
-                  <p className={mutedTextClass}>
+                  <EmptyState filtered={hasFilters} compact>
                     {hasFilters
                       ? "No cases match these filters."
                       : "Every live case in this project is already in the scope."}
-                  </p>
+                  </EmptyState>
                 ) : (
                   <CasePicker
                     candidates={candidates}
@@ -285,11 +310,63 @@ export default async function TestPlanPage({
           )}
         </div>
 
-        {cases.length === 0 ? (
-          <p className={mutedTextClass}>
+        {summary.cases > 0 && (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            {/* The scope's own filters, named apart from the picker's so the
+                two forms in this section cannot clear each other's fields. */}
+            <FilterForm
+              action={planPath}
+              showClear={hasScopeFilters}
+              className={`${formRowClass} flex-1`}
+              ownLayout
+            >
+              <input
+                type="text"
+                name="scopeSearch"
+                defaultValue={scopeSearch ?? ""}
+                placeholder="Search case name"
+                aria-label="Search cases in this scope"
+                className={`${inputClass} max-w-xs self-end`}
+              />
+              <label className={labelClass}>
+                Module
+                <Select
+                  name="scopeModuleId"
+                  defaultValue={scopeModuleId ?? ""}
+                  options={[
+                    { value: "", label: "All modules" },
+                    ...modules.map((row) => ({ value: row.id, label: row.name })),
+                  ]}
+                  ariaLabel="Module"
+                  autoWidth
+                  className="max-w-52"
+                />
+              </label>
+              <label className={labelClass}>
+                Latest result
+                <Select
+                  name="result"
+                  defaultValue={result ?? ""}
+                  options={[{ value: "", label: "Any result" }, ...TEST_RESULT_OPTIONS]}
+                  ariaLabel="Latest result"
+                  className="max-w-40"
+                />
+              </label>
+            </FilterForm>
+            <ResultCount total={casePage.total} />
+          </div>
+        )}
+
+        {summary.cases === 0 ? (
+          <EmptyState>
             Nothing in the scope yet. Add the cases this phase is meant to cover — they stay where
             they are; a plan names them, it does not own them.
-          </p>
+          </EmptyState>
+        ) : casePage.total === 0 ? (
+          <EmptyState filtered>
+            No case in this scope matches those filters. The scope itself is unchanged — clear
+            them to see all {summary.cases} again.
+          </EmptyState>
         ) : (
           <div className={tableWrapClass}>
             <table className={tableClass}>
@@ -302,7 +379,7 @@ export default async function TestPlanPage({
                 </tr>
               </thead>
               <tbody>
-                {cases.map((row) => (
+                {casePage.items.map((row) => (
                   <tr key={row.id}>
                     <td className={tdClass}>
                       <Link
@@ -345,6 +422,18 @@ export default async function TestPlanPage({
             </table>
           </div>
         )}
+
+        {/* Only when there is something to page through: a scope filtered down
+            to nothing has one page, and a control saying so under an empty
+            state is noise. */}
+        {casePage.total > 0 && (
+          <Pagination
+            page={casePage.page}
+            totalPages={casePage.totalPages}
+            total={casePage.total}
+            pageSize={casePage.pageSize}
+          />
+        )}
       </section>
 
       <section className="flex flex-col gap-3">
@@ -356,10 +445,10 @@ export default async function TestPlanPage({
         </div>
 
         {runs.length === 0 ? (
-          <p className={mutedTextClass}>
+          <EmptyState>
             No rounds under this plan yet, which is why the progress above is at zero rather than
             at nothing.
-          </p>
+          </EmptyState>
         ) : (
           <div className={tableWrapClass}>
             <table className={tableClass}>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { auth } from "@/auth";
 import { can, requireCapabilityOrNotFound } from "@/lib/permissions";
 import {
@@ -42,7 +43,8 @@ import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
 import { DetailField, DetailFields } from "@/components/ui/DetailFields";
 import { ExpandableRow } from "@/components/ui/ExpandableRow";
 import { RowActions } from "@/components/ui/RowActions";
-import { EntityManageSection } from "@/components/EntityManageSection";
+import { EntityMoveSection } from "@/components/EntityMoveSection";
+import { RowMenuActions } from "@/components/RowMenuActions";
 import {
   ChoiceError,
   WORKFLOW_STATUS_OPTIONS,
@@ -52,7 +54,6 @@ import {
 import {
   inputClass,
   labelClass,
-  mutedTextClass,
   pageClass,
   tableClass,
   tableWrapClass,
@@ -422,13 +423,13 @@ export default async function TestGroupsPage({
       </div>
 
       {testGroups.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived Test Groups."
             : hasFilters
               ? "No Test Groups match your search/filters."
               : "No Test Groups yet. Create one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -516,6 +517,19 @@ export default async function TestGroupsPage({
                       label={testGroup.name}
                       title="Edit Test Group"
                       openOnMount={!!error && editId === testGroup.id}
+                      extraItems={
+                        <RowMenuActions
+                          duplicateAction={manageActions(testGroup.id).duplicate}
+                          duplicateConfirm="Duplicate this Test Group?"
+                          archiveAction={manageActions(testGroup.id).archive}
+                          archiveConfirm={`Archive this Test Group? It carries ${impact(testGroup.id)}, kept and restorable later.`}
+                          restoreAction={manageActions(testGroup.id).restore}
+                          restoreConfirm="Restore this Test Group?"
+                          deleteAction={manageActions(testGroup.id).removeForever}
+                          deleteConfirm={`Delete this Test Group? It carries ${impact(testGroup.id)}. This cannot be undone from the UI.`}
+                          isArchived={showArchived}
+                        />
+                      }
                     >
                       <TestGroupForm
                         action={updateAction(testGroup.id)}
@@ -533,7 +547,7 @@ export default async function TestGroupsPage({
                           status: testGroup.status,
                         }}
                       />
-                      <EntityManageSection
+                      <EntityMoveSection
                         moveLabel="Move to another Scenario"
                         moveFieldName="targetScenarioId"
                         moveOptions={moveTargets}
@@ -541,15 +555,6 @@ export default async function TestGroupsPage({
                         moveAction={manageActions(testGroup.id).move}
                         moveConfirm={`Move this Test Group? It carries ${impact(testGroup.id)} with it.`}
                         moveError={editId === testGroup.id ? moveError : undefined}
-                        duplicateAction={manageActions(testGroup.id).duplicate}
-                        duplicateConfirm="Duplicate this Test Group?"
-                        archiveAction={manageActions(testGroup.id).archive}
-                        archiveConfirm={`Archive this Test Group? It carries ${impact(testGroup.id)}, kept and restorable later.`}
-                        restoreAction={manageActions(testGroup.id).restore}
-                        restoreConfirm="Restore this Test Group?"
-                        deleteAction={manageActions(testGroup.id).removeForever}
-                        deleteConfirm={`Delete this Test Group? It carries ${impact(testGroup.id)}. This cannot be undone from the UI.`}
-                        isArchived={showArchived}
                         trailing={
                           <>
                             <DialogCloseButton />

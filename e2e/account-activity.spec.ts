@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openRowMenu } from "./support/row-menu";
 import { E2E_VIEWER_EMAIL, E2E_VIEWER_PASSWORD } from "./support/credentials";
 
 /**
@@ -30,7 +31,11 @@ test("an administrator can see what was done to an account, and get back", async
      had nothing to do with the limit. Shared fixtures get put back. */
   async function setViewerPassword(value: string) {
     const row = page.getByRole("row").filter({ hasText: E2E_VIEWER_EMAIL });
-    await row.getByRole("button", { name: /^Edit access/ }).click();
+    /* Through the row's own "⋮": Edit used to be a button of its own in the
+       cell, and now sits in the menu beside Unlock and Delete, the way every
+       other list on the site offers them. */
+    await openRowMenu(page, row.getByRole("button", { name: /^Actions for/ }));
+    await page.getByRole("menuitem", { name: "Edit" }).click();
     const dialog = page.locator("dialog[open]");
     await dialog.locator('input[name="password"]').fill(value);
     await dialog.getByRole("button", { name: "Set password" }).click();

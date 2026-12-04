@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { rolesFor, can, requireCapabilityOrNotFound } from "@/lib/permissions";
@@ -19,7 +20,8 @@ import { getProjectById, listProjectsForUserWithRole } from "@/lib/projects";
 import { getRequirementById, listRequirementsForProject } from "@/lib/requirements";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { DialogCloseButton } from "@/components/ui/DialogCloseButton";
-import { EntityManageSection } from "@/components/EntityManageSection";
+import { EntityMoveSection } from "@/components/EntityMoveSection";
+import { RowMenuActions } from "@/components/RowMenuActions";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { DismissibleAlert } from "@/components/DismissibleAlert";
 import { FilterForm } from "@/components/FilterForm";
@@ -37,7 +39,6 @@ import { ExpandableRow } from "@/components/ui/ExpandableRow";
 import { RowActions } from "@/components/ui/RowActions";
 import {
   labelClass,
-  mutedTextClass,
   pageClass,
   inputClass,
   tableClass,
@@ -515,13 +516,13 @@ export default async function ScenariosPage({
       </div>
 
       {scenarios.length === 0 ? (
-        <p className={mutedTextClass}>
+        <EmptyState filtered={hasFilters}>
           {showArchived
             ? "No archived Scenarios."
             : hasFilters
               ? "No scenarios match your search/filters."
               : "No scenarios yet. Create one to get started."}
-        </p>
+        </EmptyState>
       ) : (
         <div className={tableWrapClass}>
           <table className={tableClass}>
@@ -587,6 +588,19 @@ export default async function ScenariosPage({
                       label={scenario.name}
                       title="Edit Scenario"
                       openOnMount={!!error && editId === scenario.id}
+                      extraItems={
+                        <RowMenuActions
+                          duplicateAction={manageActions(scenario.id).duplicate}
+                          duplicateConfirm="Duplicate this Scenario?"
+                          archiveAction={manageActions(scenario.id).archive}
+                          archiveConfirm={`Archive this Scenario? It carries ${impact(scenario.id)}, kept and restorable later.`}
+                          restoreAction={manageActions(scenario.id).restore}
+                          restoreConfirm="Restore this Scenario?"
+                          deleteAction={manageActions(scenario.id).removeForever}
+                          deleteConfirm={`Delete this Scenario? It carries ${impact(scenario.id)}. This cannot be undone from the UI.`}
+                          isArchived={showArchived}
+                        />
+                      }
                     >
                       <ScenarioForm
                         action={updateAction(scenario.id)}
@@ -611,7 +625,7 @@ export default async function ScenariosPage({
                           tags: scenario.tags.join(", "),
                         }}
                       />
-                      <EntityManageSection
+                      <EntityMoveSection
                         moveLabel="Move to another Project"
                         moveFieldName="targetProjectId"
                         moveOptions={moveTargets}
@@ -619,15 +633,6 @@ export default async function ScenariosPage({
                         moveAction={manageActions(scenario.id).move}
                         moveConfirm={`Move this Scenario? It carries ${impact(scenario.id)} with it.`}
                         moveError={editId === scenario.id ? moveError : undefined}
-                        duplicateAction={manageActions(scenario.id).duplicate}
-                        duplicateConfirm="Duplicate this Scenario?"
-                        archiveAction={manageActions(scenario.id).archive}
-                        archiveConfirm={`Archive this Scenario? It carries ${impact(scenario.id)}, kept and restorable later.`}
-                        restoreAction={manageActions(scenario.id).restore}
-                        restoreConfirm="Restore this Scenario?"
-                        deleteAction={manageActions(scenario.id).removeForever}
-                        deleteConfirm={`Delete this Scenario? It carries ${impact(scenario.id)}. This cannot be undone from the UI.`}
-                        isArchived={showArchived}
                         trailing={
                           <>
                             <DialogCloseButton />

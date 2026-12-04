@@ -57,7 +57,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Modal } from "@/components/ui/Modal";
 import { TestCaseForm } from "@/components/forms/TestCaseForm";
 import { Badge, priorityTone, testResultTone, workflowStatusTone } from "@/components/ui/Badge";
-import { EditIcon, TrashIcon } from "@/components/icons";
+import { ArchiveIcon, CopyIcon, EditIcon, MoveIcon, RestoreIcon, TrashIcon } from "@/components/icons";
 import { labelClass, mutedTextClass, pageClass, textareaClass } from "@/lib/ui";
 import { invalidateRouteCache } from "@/lib/revalidate";
 import { errorHref } from "@/lib/hrefs";
@@ -604,6 +604,7 @@ export default async function TestCaseDetailPage({
                 />
               </label>
               <SubmitButton variant="secondary" pendingLabel="Moving…">
+                <MoveIcon />
                 Move
               </SubmitButton>
             </div>
@@ -612,6 +613,7 @@ export default async function TestCaseDetailPage({
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <ConfirmForm action={duplicate} confirmMessage="Duplicate this Test Case?">
               <SubmitButton variant="secondary" pendingLabel="Duplicating…">
+                <CopyIcon />
                 Duplicate
               </SubmitButton>
             </ConfirmForm>
@@ -619,6 +621,7 @@ export default async function TestCaseDetailPage({
             {testCase.deletedAt ? (
               <ConfirmForm action={restore} confirmMessage="Restore this Test Case?">
                 <SubmitButton variant="secondary" pendingLabel="Restoring…">
+                  <RestoreIcon />
                   Restore
                 </SubmitButton>
               </ConfirmForm>
@@ -628,6 +631,7 @@ export default async function TestCaseDetailPage({
                 confirmMessage="Archive this Test Case? It can be restored later."
               >
                 <SubmitButton variant="secondary" pendingLabel="Archiving…">
+                  <ArchiveIcon />
                   Archive
                 </SubmitButton>
               </ConfirmForm>
@@ -638,15 +642,13 @@ export default async function TestCaseDetailPage({
               confirmMessage="Delete this Test Case? Its steps, attachments and its result in every past Test Run go with it. This cannot be undone from the UI."
               variant="danger"
             >
-              <IconButton
-                type="submit"
-                variant="danger"
-                iconSize="lg"
-                aria-label="Delete"
-                title="Delete"
-              >
+              {/* The word as well as the glyph. A lone red square beside
+                  three labelled buttons was the only action on the page you
+                  had to recognise rather than read. */}
+              <SubmitButton variant="danger" pendingLabel="Deleting…">
                 <TrashIcon />
-              </IconButton>
+                Delete
+              </SubmitButton>
             </ConfirmForm>
           </div>
         </Card>
