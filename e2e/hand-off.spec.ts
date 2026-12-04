@@ -64,6 +64,13 @@ async function openHandoffRun(page: import("@playwright/test").Page) {
     .getByRole("menuitem", { name: /^Test Runs/ })
     .click();
   await page.waitForURL(/\/runs$/);
+  /* Found by search, not by hoping it is on page one. The fixture project
+     keeps every round each run leaves behind and the list pages at ten, so
+     this worked only while nobody had made many — the same trap
+     `select.spec.ts` and `row-layout.spec.ts` already document for Modules.
+     Through the URL rather than the filter box: the box debounces, and the
+     click below raced it. */
+  await page.goto(`${page.url()}?search=${encodeURIComponent(E2E_HANDOFF_RUN)}`);
   await page.getByRole("link", { name: E2E_HANDOFF_RUN }).click();
   await page.waitForURL(/\/runs\/[^/]+$/);
 }

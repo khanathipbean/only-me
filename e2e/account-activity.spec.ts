@@ -39,7 +39,13 @@ test("an administrator can see what was done to an account, and get back", async
     const dialog = page.locator("dialog[open]");
     await dialog.locator('input[name="password"]').fill(value);
     await dialog.getByRole("button", { name: "Set password" }).click();
-    await expect(page.getByText(/password set/i)).toBeVisible();
+    /* `test.slow()` above buys the *test* more time; this one assertion
+       still had the default ten seconds, and it is the one waiting on the
+       slow part — the hash, and then a re-render of a page that draws every
+       account's every project membership as its own badge, on a fixture
+       database that keeps the projects each run leaves behind. The toast
+       does arrive. Waiting the default was the only thing wrong. */
+    await expect(page.getByText(/password set/i)).toBeVisible({ timeout: 30_000 });
   }
 
   await setViewerPassword(E2E_VIEWER_PASSWORD);
